@@ -245,6 +245,8 @@ time{color:var(--dim);font-size:13px;white-space:nowrap}
   .bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(22,19,26,.94);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
   .bnav a{flex:1;display:grid;justify-items:center;gap:2px;padding:9px 0 8px;font-size:12px;font-weight:600;color:var(--dim)}
   .bnav a.on{color:var(--acc)}
+  /* selo "Powered by Netlify" (posto pelo Netlify): sobe para não cobrir a barra de navegação */
+  body:has(.bnav) #nl-badge-frame{bottom:calc(60px + env(safe-area-inset-bottom,0px))!important}
   .bnav svg{width:22px;height:22px}
 }
 @media(max-width:600px){
