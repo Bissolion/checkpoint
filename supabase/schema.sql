@@ -205,7 +205,7 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
--- Histórico de mudanças de status (alimenta desafios e retrospectiva)
+-- Histórico de mudanças de status (alimenta os desafios)
 create or replace function public.log_status()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare prev text := case when tg_op = 'UPDATE' then old.status end;

@@ -15,7 +15,6 @@ Um "Letterboxd/Backlogged" privado para você e seus amigos da família Steam.
 | **Perfil** | Estatísticas (inclusive *jogos já abertos × comprados* e *horas nas últimas 2 semanas*), compatibilidade de gosto com você, favoritos, selos e abas: Diário, Backlog, Jogados, **Pilha da vergonha**, Listas, Steam, Selos. |
 | **Família** | Biblioteca somada, **desafios em grupo** com placar, "Para jogar juntos", **promoções da wishlist**, horas por pessoa, almas gêmeas e todos os jogos com filtros. |
 | **Listas** | Coleções e rankings ("Melhores co-ops da família"), com reordenação. |
-| **Retrospectiva** | O ano de cada pessoa ou da família: terminados, horas, jogo do ano, mês a mês, gênero do ano, review mais curtida, alma gêmea, selos. |
 | **Notificações** | Curtidas, reações, comentários, recomendações, reviews de jogos que você tem e promoções da sua wishlist. |
 | **App instalável** | Ícone na tela inicial do celular/computador (PWA). |
 | **Discord** (opcional) | Posta no canal de vocês quando alguém termina um jogo ou escreve review. |

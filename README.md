@@ -46,7 +46,6 @@ A Steam mostra o que cada um tem e quantas horas jogou, mas não é um lugar par
 - **"O que a gente joga hoje?":** escolha quem vai jogar e as regras (todos têm o jogo, só co-op, ninguém terminou, nunca aberto, gênero), e uma roleta de capas sorteia o jogo
 - **Desafios em grupo** com placar ("zerar 15 jogos até o Natal")
 - **12 selos** por conquistas na própria rede (Finalizador, Caçador de 100%, Maratonista…)
-- **Retrospectiva anual:** jogos terminados, horas, jogo do ano, mês a mês, gênero do ano, review mais curtida e alma gêmea de jogos, por pessoa ou da família toda
 
 ### Extras
 - **App instalável** (PWA) no celular e no computador
@@ -72,7 +71,7 @@ A Steam mostra o que cada um tem e quantas horas jogou, mas não é um lugar par
 
 - **Front-end:** JavaScript puro em módulos (`src/`), compilado com **esbuild** num único `dist/index.html`. Sem framework. Usa View Transitions, CSS moderno (`color-mix`, `:has`, container de scroll-snap) e um service worker para funcionar como app.
 - **Banco:** Supabase Postgres com **Row Level Security**: todos da família leem tudo, cada um só altera o que é seu, e as notificações são privadas.
-- **Gatilhos no banco:** geram as notificações, o histórico de mudanças de status (usado em desafios e retrospectiva) e as mensagens para o Discord via `pg_net`.
+- **Gatilhos no banco:** geram as notificações, o histórico de mudanças de status (usado nos desafios) e as mensagens para o Discord via `pg_net`.
 - **Edge Function `steam`** (Deno): sincroniza bibliotecas, calcula a diferença de horas para criar os posts automáticos, busca wishlist, preços, detalhes da loja e conquistas. A chave da Steam fica só nela.
 - **Capas:** usa as capas oficiais da Steam. Por baixo, cada jogo tem uma **arte gerada** própria, que aparece quando não há capa (jogos fora da Steam ou sem imagem).
 
@@ -96,9 +95,9 @@ checkpoint/
 ├── src/
 │   ├── app.js               rotas, ações, formulários, tempo real, boot
 │   ├── pages-core.js        feed, página do jogo, perfil
-│   ├── pages-more.js        família, sorteio, listas, retrospectiva, notificações, conta
+│   ├── pages-more.js        família, sorteio, listas, notificações, conta
 │   ├── modals.js            registrar, buscar, sessão, recomendar, listas, desafio
-│   ├── logic.js             compatibilidade, selos, desafios, sorteio, retrospectiva
+│   ├── logic.js             compatibilidade, selos, desafios, sorteio
 │   ├── api-supabase.js      camada de dados real
 │   ├── api-demo.js          camada de dados de demonstração
 │   ├── ui.js                ícones, capas geradas, formatação, componentes

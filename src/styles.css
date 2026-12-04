@@ -304,11 +304,6 @@ svg.i.spin{animation:spin 1s linear infinite}
 .acts{flex-wrap:wrap}
 .new-pill{position:sticky;top:76px;z-index:5;display:flex;justify-content:center;height:0;overflow:visible}
 .new-pill .btn{box-shadow:0 10px 24px -8px rgba(0,0,0,.7);animation:rise .3s}
-.retro-cta{display:flex;align-items:center;gap:16px;padding:16px 20px;margin-bottom:22px;border-radius:16px;background:linear-gradient(110deg,#ff5d4b,#ff8a5c 45%,#ffc53d);color:#1a0705}
-.retro-cta svg{width:26px;height:26px}
-.retro-cta div{flex:1}
-.retro-cta b{display:block;font:700 17px var(--disp);letter-spacing:-.02em}
-.retro-cta span{font-size:14px;font-weight:600;opacity:.85}
 .panel h3{display:flex;align-items:center;gap:8px}
 .panel.hot{border-color:color-mix(in srgb,var(--acc) 45%,var(--line));background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 12%,var(--card)),var(--card) 60%)}
 .rec{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}
@@ -432,39 +427,6 @@ svg.i.spin{animation:spin 1s linear infinite}
 .draw-res .chips-s{justify-content:center;margin:0 0 8px}
 .draw-res .row{justify-content:center}
 
-/* retrospectiva */
-.retro-ctl{margin-bottom:18px}
-.retro-ctl select{width:auto}
-.retro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.rcard{padding:26px;border-radius:22px;background:var(--card);border:1px solid var(--line);animation:rise .4s both}
-.rcard h3{font-size:16px;margin-bottom:16px}
-.rcard h3 small{color:var(--dim);font:600 13px Manrope}
-.rcard.wide{grid-column:1/-1}
-.rcard p{margin:12px 0 0}
-.r-hero{grid-column:1/-1;text-align:center;padding:40px 26px;background:radial-gradient(circle at 20% 0,rgba(255,93,75,.35),transparent 55%),radial-gradient(circle at 90% 100%,rgba(143,208,255,.22),transparent 55%),var(--card)}
-.r-hero h1{font-size:clamp(30px,5vw,56px);margin:16px 0 26px}
-.r-badge{display:flex;justify-content:center}
-.r-nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.r-nums b{display:block;font:700 clamp(30px,5vw,54px)/1 var(--disp);letter-spacing:-.04em;background:linear-gradient(180deg,#fff,#ffc9b8);-webkit-background-clip:text;background-clip:text;color:transparent}
-.r-nums span{color:var(--mute);font-size:14px}
-.r-goty{display:grid;grid-template-columns:140px minmax(0,1fr);gap:22px;align-items:center;background:linear-gradient(140deg,rgba(255,197,61,.16),var(--card) 60%)}
-.r-goty small,.r-genre small{color:var(--gold);font-weight:700;font-size:13px}
-.r-goty h2{font-size:26px;margin:6px 0 0}
-.stars.big{font-size:24px}
-.months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:150px}
-.mcol{display:grid;grid-template-rows:1fr auto;height:100%;text-align:center;gap:6px}
-.mbar{display:flex;align-items:flex-end}
-.mbar div{width:100%;min-height:3px;border-radius:6px 6px 2px 2px;background:var(--card2);animation:growy .8s cubic-bezier(.2,.8,.2,1) both;transform-origin:bottom}
-.mcol.best .mbar div{background:linear-gradient(180deg,var(--gold),var(--acc))}
-.mcol span{font-size:12px;color:var(--dim)}
-@keyframes growy{from{transform:scaleY(0)}}
-.r-genre{display:flex;flex-direction:column;justify-content:center;background:linear-gradient(140deg,rgba(143,208,255,.14),var(--card) 60%)}
-.r-genre h2{font-size:clamp(30px,4vw,44px);margin-top:6px}
-.r-quote blockquote{margin:0;font:500 clamp(18px,2.2vw,24px)/1.4 var(--disp);letter-spacing:-.02em;max-width:56ch}
-.r-quote blockquote::before{content:"“";color:var(--acc)}
-.r-quote blockquote::after{content:"”";color:var(--acc)}
-.r-soul .row{gap:12px;align-items:center}
-
 /* notificações */
 .notifs{display:grid;gap:4px;max-width:760px}
 .notif{display:grid;grid-template-columns:40px minmax(0,1fr) 44px;gap:14px;align-items:center;padding:12px 14px;border-radius:14px}
@@ -497,9 +459,6 @@ input[type=date],input[type=number]{width:100%;min-height:44px;padding:10px 14px
   .stats{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:600px){
-  .retro{grid-template-columns:minmax(0,1fr)}
-  .r-nums{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-  .r-goty{grid-template-columns:100px minmax(0,1fr)}
   .list-head{grid-template-columns:minmax(0,1fr)}
   .stack-cv.big .cv{width:80px}
   .reacts{border-left:0;padding-left:0;margin-left:0}
@@ -515,5 +474,4 @@ input[type=date],input[type=number]{width:100%;min-height:44px;padding:10px 14px
   .hero .row .btn{min-height:38px;padding:0 13px;font-size:14px}
   .hero h1{margin-bottom:10px}
   .draw-stage{padding:18px}
-  .r-hero{padding:28px 16px}
 }
