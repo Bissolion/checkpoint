@@ -73,9 +73,7 @@ export async function pageFeed() {
   const people = Object.values(S.P);
   const sales = saleRows(wish).slice(0, 4);
   const active = challenges.find((c) => new Date(c.ends_at + "T23:59:59") >= new Date());
-  const month = new Date().getMonth();
   return `
-  ${month === 11 || month === 0 ? `<a class="retro-cta" href="#retro">${ic("sparkle")}<div><b>Sua retrospectiva ${month === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear()} está pronta</b><span>Os jogos, as horas e as notas do seu ano, com a família.</span></div>${ic("right")}</a>` : ""}
   <section class="shelf-wrap">
     <div class="shelf-head"><div><h1>Jogando agora</h1><p>${playing.length ? `${plural(playing.length, "jogo", "jogos")} na tela da família` : "Ninguém marcou um jogo como jogando ainda"}</p></div>
       <div class="row"><div class="shelf-nav"><button data-act="shelf" data-d="-1" aria-label="Anterior">${ic("left")}</button><button data-act="shelf" data-d="1" aria-label="Próximo">${ic("right")}</button></div>
@@ -250,7 +248,7 @@ export async function pageUser(id, tab) {
   return `<section class="phead" style="--pc:hsl(${hue(p.id)} 75% 60%)">${avatar(p, "lg")}
       <div><h1>${esc(p.display_name)}</h1>${p.bio ? `<p>${esc(p.bio)}</p>` : ""}
         <div class="links">${p.steam_id ? `<a href="https://steamcommunity.com/profiles/${esc(p.steam_id)}" target="_blank" rel="noopener">${ic("ext")} Steam: ${esc(p.steam_name || p.steam_id)}</a>` : `<span>Steam não vinculada</span>`}
-        ${id === S.me.id ? `<a href="#conta">${ic("gear")} Editar perfil</a>` : ""}<a href="#retro-${id}">${ic("sparkle")} Retrospectiva</a></div>
+        ${id === S.me.id ? `<a href="#conta">${ic("gear")} Editar perfil</a>` : ""}</div>
         ${got.length ? `<div class="bdg-row">${got.slice(0, 8).map((b) => `<a href="${L.user(id, "selos")}" class="bdg-dot" style="--c:${b.c}" title="${b.name}: ${b.desc}">${ic(b.icon)}</a>`).join("")}</div>` : ""}</div>
       <div class="stats">
         <div class="stat"><b>${count("zerado") + count("platinado")}</b><span>Terminados</span></div>

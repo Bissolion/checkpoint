@@ -4,7 +4,7 @@ import { $, $$, esc, ic, LOGO, avatar, toast, closeModal, empty, skel, L, P, plu
 import { demoApi } from "./api-demo.js";
 import { supaApi } from "./api-supabase.js";
 import { pageFeed, renderFeed, pageGame, pageUser, TABS } from "./pages-core.js";
-import { pageFamily, renderFamilyList, pageDraw, drawState, updateDrawCount, runDraw, pageLists, pageList, pageRetro, pageNotifs, pageAccount } from "./pages-more.js";
+import { pageFamily, renderFamilyList, pageDraw, drawState, updateDrawCount, runDraw, pageLists, pageList, pageNotifs, pageAccount } from "./pages-more.js";
 import { openLog, paintStars, openSearch, openSession, openRecommend, openListEditor, paintListItems, listEdit, openAddToList, openChallenge } from "./modals.js";
 
 const CONFIG = Object.assign({ SUPABASE_URL: "", SUPABASE_KEY: "", APP_NAME: "Checkpoint" }, window.CHECKPOINT_CONFIG || {});
@@ -19,7 +19,6 @@ function parseHash() {
   if ((m = h.match(/^jogo-(-?\d+)$/))) return { page: "jogo", appid: Number(m[1]) };
   if ((m = h.match(/^u-(.+?)(?:-(diario|backlog|jogados|pilha|listas|steam|selos))?$/))) return { page: "u", id: m[1], tab: m[2] || "diario" };
   if ((m = h.match(/^lista-(.+)$/))) return { page: "lista", id: m[1] };
-  if ((m = h.match(/^retro(?:-(.+?))?(?:-(\d{4}))?$/))) return { page: "retro", who: m[1] || S.me.id, year: m[2] ? Number(m[2]) : null };
   if (["familia", "conta", "sortear", "listas", "notificacoes"].includes(h)) return { page: h };
   return { page: "feed" };
 }
@@ -39,7 +38,6 @@ async function route() {
       : r.page === "sortear" ? await pageDraw()
       : r.page === "listas" ? await pageLists()
       : r.page === "lista" ? await pageList(r.id)
-      : r.page === "retro" ? await pageRetro(r.who, r.year)
       : r.page === "notificacoes" ? await pageNotifs()
       : r.page === "conta" ? await pageAccount()
       : await pageFeed();
@@ -303,7 +301,6 @@ document.addEventListener("change", (ev) => {
   const t = ev.target;
   if (t.closest('[data-chg="fam"]')) renderFamilyList();
   if (t.id === "draw-genre") { drawState().genre = t.value; updateDrawCount(); }
-  if (t.closest('[data-chg="retro"]')) location.hash = `#retro-${$("#retro-who").value}-${$("#retro-year").value}`;
 });
 document.addEventListener("pointerover", (ev) => { const b = ev.target.closest(".sin b"); if (b) paintStars(Number(b.dataset.v)); });
 document.addEventListener("pointerout", (ev) => { if (ev.target.closest(".sin")) paintStars(); });

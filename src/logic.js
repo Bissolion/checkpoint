@@ -1,4 +1,4 @@
-// Cálculos puros: compatibilidade, selos, desafios, sorteio, retrospectiva.
+// Cálculos puros: compatibilidade, selos, desafios, sorteio.
 import { DONE, avg } from "./ui.js";
 
 // Compatibilidade de gosto: quanto as notas de duas pessoas se parecem nos jogos que ambas avaliaram.
@@ -102,39 +102,4 @@ export function drawPool({ people, mode, mp, unfinished, unplayed, genre }, { li
     out.push({ appid, name: g.name, have, owners: [...o.keys()], minutes: mins, coop: g.coop, multiplayer: g.multiplayer, genres: g.genres || [], is_free: g.is_free });
   }
   return out;
-}
-
-// Retrospectiva do ano
-export function retro(uids, year, { entries, activity, sessions, library, games }) {
-  const U = new Set(uids);
-  const inY = (iso) => iso && new Date(iso).getFullYear() === year;
-  const mine = (x) => U.has(x.user_id);
-  const seen = new Set();
-  const finished = activity.filter((a) => mine(a) && a.kind === "status" && DONE.includes(a.to_status) && inY(a.created_at))
-    .filter((a) => { const k = a.user_id + ":" + a.appid; if (seen.has(k)) return false; seen.add(k); return true; });
-  const started = activity.filter((a) => mine(a) && a.kind === "status" && a.to_status === "jogando" && inY(a.created_at));
-  const reviews = entries.filter((e) => mine(e) && e.review && inY(e.created_at));
-  const rated = entries.filter((e) => mine(e) && e.rating && inY(e.updated_at));
-  const played = activity.filter((a) => mine(a) && a.kind === "played" && inY(a.created_at));
-  const sess = sessions.filter((s) => mine(s) && inY(s.played_on + "T12:00:00"));
-  const minutes = played.reduce((n, a) => n + a.minutes, 0) + sess.reduce((n, s) => n + s.minutes, 0);
-  const months = Array.from({ length: 12 }, () => 0);
-  for (const a of activity) if (mine(a) && a.kind === "status" && inY(a.created_at)) months[new Date(a.created_at).getMonth()]++;
-  for (const s of sess) months[new Date(s.played_on + "T12:00:00").getMonth()]++;
-  const perGame = new Map();
-  for (const a of played) perGame.set(a.appid, (perGame.get(a.appid) || 0) + a.minutes);
-  for (const s of sess) perGame.set(s.appid, (perGame.get(s.appid) || 0) + s.minutes);
-  let topPlayed = [...perGame.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([appid, m]) => ({ appid, minutes: m }));
-  const fromLifetime = !topPlayed.length;
-  if (fromLifetime) topPlayed = library.filter(mine).sort((a, b) => b.minutes - a.minutes).slice(0, 5).map((l) => ({ appid: l.appid, minutes: l.minutes }));
-  const rating = (u, a) => entries.find((e) => e.user_id === u && e.appid === a)?.rating || 0;
-  const goty = finished.map((f) => ({ ...f, rating: rating(f.user_id, f.appid) })).sort((a, b) => b.rating - a.rating)[0] || null;
-  const gc = new Map();
-  for (const f of finished) for (const g of games.get(f.appid)?.genres || []) gc.set(g, (gc.get(g) || 0) + 2);
-  for (const [a, m] of perGame) for (const g of games.get(a)?.genres || []) gc.set(g, (gc.get(g) || 0) + m / 600);
-  const genres = [...gc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([g]) => g);
-  const topReview = reviews.slice().sort((a, b) => b.likes.length - a.likes.length)[0] || null;
-  const bestMonth = months.indexOf(Math.max(...months));
-  return { finished, started, reviews, rated, minutes, months, bestMonth, topPlayed, fromLifetime, goty, genres, topReview,
-    avgRating: avg(rated.map((e) => e.rating)), sessions: sess.length };
 }

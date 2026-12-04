@@ -1,7 +1,7 @@
-// Páginas: família, sorteio, listas, retrospectiva, notificações, conta.
+// Páginas: família, sorteio, listas, notificações, conta.
 import { S } from "./state.js";
 import { STATUS, DONE, REACTIONS, esc, nf, hours, starsText, avg, ago, plural, brl, ic, cover, avatar, empty, L, P, gname, poster, bars, $, $$, hue } from "./ui.js";
-import { compat, challengeProgress, CHALLENGE_KINDS, drawPool, retro, badgeData, earned } from "./logic.js";
+import { compat, challengeProgress, CHALLENGE_KINDS, drawPool, badgeData, earned } from "./logic.js";
 import { saleRows, saleItem, listCard, recRow } from "./pages-core.js";
 
 // ------------------------------------------------------------ família
@@ -170,53 +170,6 @@ export async function pageList(id) {
       ${m ? `<div class="row"><button class="btn" data-act="list-edit" data-id="${esc(l.id)}">${ic("edit")} Editar lista</button></div>` : ""}</div></section>
     ${l.items.length ? `<ol class="list-items ${l.ranked ? "ranked" : ""}">${l.items.map((i, n) => `<li>${l.ranked ? `<span class="rank">${n + 1}</span>` : ""}${poster(i.appid, i.game_name)}${i.note ? `<p class="small muted">${esc(i.note)}</p>` : ""}</li>`).join("")}</ol>`
       : empty("Lista vazia.", m ? `<button class="btn pri" data-act="list-edit" data-id="${esc(l.id)}">Adicionar jogos</button>` : "")}`;
-}
-
-// ------------------------------------------------------------ retrospectiva
-const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-export async function pageRetro(who, year) {
-  const [entries, activity, sessions, library, games] = await Promise.all([
-    S.api.entries({}), S.api.activity({ kinds: ["status", "played"] }), S.api.sessions({}), S.api.allLibrary(), S.api.allGames(),
-  ]);
-  for (const g of games) S.games.set(g.appid, g);
-  const nowY = new Date().getFullYear();
-  year = year || (new Date().getMonth() === 0 ? nowY - 1 : nowY);
-  const fam = who === "familia";
-  const uids = fam ? Object.keys(S.P) : [who || S.me.id];
-  const p = fam ? null : P(uids[0]);
-  if (!fam && !p) return empty("Perfil não encontrado.");
-  const R = retro(uids, year, { entries, activity, sessions, library, games: S.games });
-  const bd = fam ? null : badgeData(uids[0], { entries, library, sessions, activity, games: S.games });
-  const others = Object.keys(S.P).filter((u) => u !== uids[0]);
-  const soul = fam ? null : others.map((o) => ({ o, ...compat(uids[0], o, entries) })).filter((x) => x.score != null).sort((a, b) => b.score - a.score)[0];
-  const mx = Math.max(1, ...R.months);
-  const title = fam ? `O ${year} da família` : uids[0] === S.me.id ? `Seu ${year} em jogos` : `O ${year} de ${esc(p.display_name)}`;
-  const years = [...new Set([...activity.map((a) => new Date(a.created_at).getFullYear()), nowY])].sort((a, b) => b - a);
-  const pg = R.topPlayed[0];
-  return `<div class="retro-ctl row"><select id="retro-who" data-chg="retro" aria-label="Pessoa"><option value="familia" ${fam ? "selected" : ""}>Família toda</option>${Object.values(S.P).map((x) => `<option value="${esc(x.id)}" ${!fam && x.id === uids[0] ? "selected" : ""}>${esc(x.display_name)}</option>`).join("")}</select>
-      <select id="retro-year" data-chg="retro" aria-label="Ano">${years.map((y) => `<option ${y === year ? "selected" : ""}>${y}</option>`).join("")}</select></div>
-  <section class="retro">
-    <div class="rcard r-hero"><div class="r-badge">${fam ? `<span class="avs">${Object.values(S.P).slice(0, 5).map((x) => avatar(x, "md")).join("")}</span>` : avatar(p, "lg")}</div>
-      <h1>${title}</h1>
-      <div class="r-nums">
-        <div><b>${R.finished.length}</b><span>jogos terminados</span></div>
-        <div><b>${nf(R.minutes / 60)}</b><span>horas registradas</span></div>
-        <div><b>${R.reviews.length}</b><span>reviews escritas</span></div>
-        <div><b>${R.avgRating ? nf(R.avgRating, 1) : "—"}</b><span>nota média</span></div>
-      </div></div>
-    ${R.goty ? `<div class="rcard r-goty">${cover(R.goty.appid, gname(R.goty.appid), "lg")}<div><small>${fam ? "Jogo do ano da família" : "Seu jogo do ano"}</small><h2>${esc(gname(R.goty.appid))}</h2>
-      <p><span class="stars big">${starsText(R.goty.rating)}</span>${fam ? ` · por ${esc(P(R.goty.user_id)?.display_name)}` : ""}</p><p class="muted">O terminado com a nota mais alta em ${year}.</p></div></div>` : ""}
-    <div class="rcard"><h3>Mês a mês</h3><div class="months">${R.months.map((n, i) => `<div class="mcol ${i === R.bestMonth && n ? "best" : ""}"><div class="mbar"><div style="height:${(n / mx) * 100}%"></div></div><span>${MONTHS[i]}</span></div>`).join("")}</div>
-      <p class="muted">${Math.max(...R.months) ? `Mês mais animado: <b style="color:var(--ink)">${MONTHS[R.bestMonth]}</b>, com ${plural(R.months[R.bestMonth], "momento registrado", "momentos registrados")}.` : "Nada registrado neste ano ainda."}</p></div>
-    ${R.topPlayed.length ? `<div class="rcard"><h3>${R.fromLifetime ? "Mais jogados (de todos os tempos)" : "Onde foram as horas"}</h3>
-      ${bars(R.topPlayed.map((t) => ({ label: `<a class="nm" href="${L.game(t.appid)}">${esc(gname(t.appid))}</a>`, pct: (t.minutes / R.topPlayed[0].minutes) * 100, value: hours(t.minutes) })))}
-      ${pg ? `<p class="muted">${esc(gname(pg.appid))} levou ${hours(pg.minutes)}${R.minutes && !R.fromLifetime ? `, ${nf((pg.minutes / R.minutes) * 100)}% do tempo do ano` : ""}.</p>` : ""}</div>` : ""}
-    ${R.genres.length ? `<div class="rcard r-genre"><small>Gênero do ano</small><h2>${esc(R.genres[0])}</h2>${R.genres.length > 1 ? `<p class="muted">Seguido de ${R.genres.slice(1).map(esc).join(" e ")}.</p>` : ""}</div>` : ""}
-    ${R.finished.length ? `<div class="rcard wide"><h3>Terminados em ${year} <small>${R.finished.length}</small></h3><div class="shelf sm">${R.finished.slice().reverse().map((f) => poster(f.appid, null, { cap: fam ? esc(P(f.user_id)?.display_name) : new Date(f.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }), right: f.to_status === "platinado" ? "100%" : "" })).join("")}</div></div>` : ""}
-    ${R.topReview ? `<div class="rcard wide r-quote"><h3>Review mais curtida</h3><blockquote>${esc(R.topReview.review)}</blockquote><p class="muted">${fam ? esc(P(R.topReview.user_id)?.display_name) + " sobre " : ""}<a href="${L.game(R.topReview.appid)}">${esc(gname(R.topReview.appid, R.topReview.game_name))}</a> · ${plural(R.topReview.likes.length, "curtida", "curtidas")}</p></div>` : ""}
-    ${soul ? `<div class="rcard r-soul"><h3>Alma gêmea de jogos</h3><div class="row">${avatar(p, "md")}${ic("heart", "fill accent")}${avatar(P(soul.o), "md")}</div><p><b>${esc(P(soul.o).display_name)}</b>: ${soul.score}% de notas parecidas em ${plural(soul.n, "jogo", "jogos")}.</p></div>` : ""}
-    ${bd ? `<div class="rcard"><h3>Selos</h3><div class="bdg-row big">${earned(bd).map((b) => `<span class="bdg-dot" style="--c:${b.c}" title="${b.name}">${ic(b.icon)}</span>`).join("") || `<span class="muted">Nenhum ainda.</span>`}</div><p class="muted">${earned(bd).length} de 12 conquistados.</p></div>` : ""}
-  </section>`;
 }
 
 // ------------------------------------------------------------ notificações
