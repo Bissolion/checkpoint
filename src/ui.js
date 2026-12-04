@@ -108,10 +108,39 @@ export function art(appid) {
   const out = { h, bg: `linear-gradient(165deg,hsl(${h} 65% 34%),hsl(${h2} 70% 12%))`, svg: `<svg viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g}</svg>` };
   ART.set(appid, out); return out;
 }
+// Capa: 1) endereço guardado (cover_url)  2) endereço padrão da Steam  3) imagem horizontal da loja  4) arte gerada.
+// Quando a Steam não tem a capa no endereço padrão, o site pede o endereço certo à função (em lote) e troca a imagem.
+const coverSrc = (appid) => S.games.get(appid)?.cover_url || `${CDN}/${appid}/library_600x900.jpg`;
+export const headerSrc = (appid) => S.games.get(appid)?.header_url || `${CDN}/${appid}/header.jpg`;
+const askCovers = new Set(), askedCovers = new Set();
+let coverTimer = null;
+function queueCover(appid) {
+  if (S.demo || askedCovers.has(appid) || S.games.get(appid)?.assets_at) return;
+  askedCovers.add(appid); askCovers.add(appid);
+  clearTimeout(coverTimer);
+  coverTimer = setTimeout(async () => {
+    const ids = [...askCovers]; askCovers.clear();
+    try {
+      for (const c of await S.api.covers(ids)) {
+        S.games.set(c.appid, { ...(S.games.get(c.appid) || { appid: c.appid }), ...c });
+        if (!c.cover_url && !c.header_url) continue;
+        document.querySelectorAll(`.cv[data-appid="${c.appid}"]`).forEach((cv) => {
+          cv.querySelector("img")?.remove();
+          cv.insertAdjacentHTML("beforeend", `<img src="${c.cover_url || c.header_url}" alt="" loading="lazy" data-step="9" onerror="this.remove()">`);
+        });
+      }
+    } catch {}
+  }, 400);
+}
+window.__cvErr = (img) => {
+  const appid = Number(img.closest(".cv")?.dataset.appid), step = Number(img.dataset.step || 0);
+  if (step === 0) { queueCover(appid); img.dataset.step = 1; img.src = headerSrc(appid); return; }
+  img.remove();
+};
 export function cover(appid, name, cls = "") {
   const a = art(appid);
-  const img = appid > 0 ? `<img src="${CDN}/${appid}/library_600x900.jpg" alt="" loading="lazy" onerror="this.remove()">` : "";
-  return `<span class="cv ${cls}" style="background:${a.bg}">${a.svg}<span class="t">${esc(name)}</span>${img}</span>`;
+  const img = appid > 0 ? `<img src="${coverSrc(appid)}" alt="" loading="lazy" onerror="__cvErr(this)">` : "";
+  return `<span class="cv ${cls}" data-appid="${appid}" style="background:${a.bg}">${a.svg}<span class="t">${esc(name)}</span>${img}</span>`;
 }
 export function avatar(p, size = "") {
   const ini = esc((p?.display_name || "?").trim().slice(0, 1).toUpperCase());

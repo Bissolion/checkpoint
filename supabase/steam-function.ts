@@ -9,6 +9,7 @@
 //   sync                 importa a biblioteca de quem chamou, gera atividade, wishlist, promoções e detalhes
 //   details {appids}     preenche gêneros, co-op, Metacritic, preço (até 10 jogos)
 //   achievements {appid} conquistas de cada membro da família que tem o jogo
+//   covers {appids}      endereço certo das capas na Steam (jogos novos usam endereço com código)
 //   prices {appids}      preços do IsThereAnyDeal (preço atual, menor histórico, link) — precisa de ITAD_API_KEY
 //   sync_all             (cron, com header x-cron-secret) sincroniza todo mundo e atualiza preços da lista de desejos
 
@@ -141,6 +142,32 @@ async function updatePrices(appids: number[]) {
   }
 }
 
+// ------------------------------------------------------------ capas
+// A Steam guarda as capas de jogos mais novos em endereços com código (…/apps/ID/HASH/library_600x900.jpg).
+// O IStoreBrowseService devolve o endereço certo de cada uma, sem precisar de chave.
+const ASSETS = "https://shared.akamai.steamstatic.com/store_item_assets/";
+async function fetchCovers(appids: number[]) {
+  const ids = [...new Set(appids.map(Number).filter((n) => n > 0))];
+  const out: any[] = [];
+  for (const part of chunks(ids, 100)) {
+    const input = { ids: part.map((appid) => ({ appid })), context: { language: "brazilian", country_code: "BR" }, data_request: { include_assets: true } };
+    let d: any;
+    try { d = await getJSON(`https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=${encodeURIComponent(JSON.stringify(input))}`); }
+    catch { break; }
+    const got = new Set<number>();
+    for (const it of d?.response?.store_items || []) {
+      const a = it.assets; const appid = Number(it.appid ?? it.id); if (!appid) continue;
+      got.add(appid);
+      const url = (f?: string) => (a?.asset_url_format && f ? ASSETS + a.asset_url_format.replace("${FILENAME}", f) : null);
+      out.push({ appid, cover_url: url(a?.library_capsule_2x || a?.library_capsule), header_url: url(a?.header), assets_at: now() });
+    }
+    for (const appid of part) if (!got.has(appid)) out.push({ appid, cover_url: null, header_url: null, assets_at: now() });
+    await sleep(200);
+  }
+  for (const r of out) await db.from("games").update({ cover_url: r.cover_url, header_url: r.header_url, assets_at: r.assets_at }).eq("appid", r.appid);
+  return out;
+}
+
 // ------------------------------------------------------------ sincronização
 async function syncUser(p: { id: string; steam_id: string | null }) {
   if (!p.steam_id) throw new Error("Vincule seu perfil Steam primeiro (em Conta).");
@@ -207,6 +234,10 @@ async function syncUser(p: { id: string; steam_id: string | null }) {
   const pending = must(await db.from("library").select("appid, playtime_minutes, games!inner(details_at)")
     .eq("user_id", p.id).is("games.details_at", null).order("playtime_minutes", { ascending: false }).limit(20)) as any[];
   await fetchDetails(pending.map((r) => Number(r.appid)));
+
+  // capas que ainda não foram buscadas (até 600 por sincronização)
+  const noCover = must(await db.from("library").select("appid, games!inner(assets_at)").eq("user_id", p.id).is("games.assets_at", null).limit(600)) as any[];
+  await fetchCovers(noCover.map((r) => Number(r.appid)));
 
   must(await db.from("profiles").update({ library_synced_at: now() }).eq("id", p.id));
   return { count: games.length, played: acts.filter((a) => a.kind === "played").length, wishlist: wishCount };
@@ -341,6 +372,11 @@ Deno.serve(async (req) => {
       const todo = ids.filter((id: number) => { const g = stale.find((s) => Number(s.appid) === id); return !g || !g.details_at || g.details_at < week; });
       await fetchDetails(todo);
       return json({ games: must(await db.from("games").select("*").in("appid", ids)) });
+    }
+
+    if (body.action === "covers") {
+      const ids = (Array.isArray(body.appids) ? body.appids : []).map(Number).filter((n: number) => n > 0).slice(0, 200);
+      return json({ covers: await fetchCovers(ids) });
     }
 
     if (body.action === "prices") {

@@ -1,6 +1,6 @@
 // Páginas principais: feed, jogo e perfil.
 import { S } from "./state.js";
-import { hue, STATUS, DONE, REACTIONS, esc, nl, nf, hours, starsText, avg, ago, dayLabel, plural, brl, money, itadLink, ic, cover, art, avatar, tag, badge, empty, L, P, userLink, gname, poster, bars, CDN } from "./ui.js";
+import { hue, STATUS, DONE, REACTIONS, esc, nl, nf, hours, starsText, avg, ago, dayLabel, plural, brl, money, itadLink, ic, cover, art, avatar, tag, badge, empty, L, P, userLink, gname, poster, bars, CDN, headerSrc } from "./ui.js";
 import { compat, badgeData, earned, BADGES } from "./logic.js";
 
 // ------------------------------------------------------------ cartões do feed
@@ -193,7 +193,7 @@ export async function pageGame(appid) {
     g?.metacritic ? `<span class="chip-s meta" title="Metacritic">${g.metacritic}</span>` : "",
     g?.release_date ? `<span class="chip-s">${esc(g.release_date)}</span>` : "",
   ].join("");
-  return `<section class="hero"><div class="bg" style="background:${a.bg}">${a.svg}${appid > 0 ? `<img src="${CDN}/${appid}/header.jpg" alt="" onerror="this.remove()">` : ""}</div>
+  return `<section class="hero"><div class="bg" style="background:${a.bg}">${a.svg}${appid > 0 ? `<img src="${headerSrc(appid)}" alt="" onerror="this.remove()">` : ""}</div>
     <div class="in">${cover(appid, name, "lg")}
       <div><h1>${esc(name)}</h1>
         ${chips ? `<div class="chips-s">${chips}</div>` : ""}

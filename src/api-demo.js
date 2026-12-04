@@ -257,6 +257,7 @@ export function demoApi() {
       if (on) db.wants.push({ user_id: "me", appid, note: null, created_at: now() });
       save();
     },
+    async covers() { return []; },
     async prices(appids) {
       // preços de exemplo, no formato que a função devolve
       for (const a of appids) {

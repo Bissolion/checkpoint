@@ -35,6 +35,10 @@ alter table public.games add column if not exists discount_percent int default 0
 alter table public.games add column if not exists price_updated_at timestamptz;
 alter table public.games add column if not exists details_at       timestamptz;
 alter table public.games add column if not exists platform         text;   -- preenchido só em jogos fora da Steam
+-- Capas oficiais (jogos novos da Steam guardam a capa num endereço com código, que só a API informa)
+alter table public.games add column if not exists cover_url        text;   -- capa vertical 600x900
+alter table public.games add column if not exists header_url       text;   -- imagem horizontal do topo da loja
+alter table public.games add column if not exists assets_at        timestamptz;
 -- Preços do IsThereAnyDeal (preenchidos pela função steam, ação "prices")
 alter table public.games add column if not exists itad_id          text;
 alter table public.games add column if not exists itad_url         text;   -- página do jogo no IsThereAnyDeal

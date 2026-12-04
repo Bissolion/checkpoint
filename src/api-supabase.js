@@ -114,6 +114,7 @@ export function supaApi(sb) {
       if (on) { await upsertGames([{ appid, name }]); ok(await sb.from("wants").upsert({ user_id: me.id, appid }, { onConflict: "user_id,appid" })); }
       else ok(await sb.from("wants").delete().eq("user_id", me.id).eq("appid", appid));
     },
+    async covers(appids) { return ((await steam("covers", { appids })).covers || []).map((c) => ({ ...c, appid: N(c.appid) })); },
     async prices(appids) { return ((await steam("prices", { appids })).games || []).map((g) => ({ ...g, appid: N(g.appid) })); },
     async wishlistAll() { return (await all(() => sb.from("wishlist").select("user_id, appid, priority, added_at").order("user_id").order("appid"))).map((r) => ({ ...r, appid: N(r.appid) })); },
 
