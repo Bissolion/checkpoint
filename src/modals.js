@@ -1,4 +1,4 @@
-// Janelas: registrar, buscar, sessão, recomendar, listas, desafio.
+// Janelas: registrar, buscar, recomendar, listas, desafio.
 import { S } from "./state.js";
 import { STATUS, PLATFORMS, esc, nf, ic, cover, avatar, gname, P, $, $$, openModal, closeModal, toast, L } from "./ui.js";
 import { CHALLENGE_KINDS } from "./logic.js";
@@ -86,22 +86,6 @@ export function openSearch() {
   });
 }
 
-// ------------------------------------------------------------ sessão
-export async function openSession(appid) {
-  const name = await nameOf(appid);
-  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  openModal(`<div class="lhead">${cover(appid, name, "sm")}<div><small>Anotar sessão</small><h3>${esc(name)}</h3></div></div>
-    <form data-form="session" data-appid="${appid}" data-name="${esc(name)}">
-      <div class="row" style="align-items:end">
-        <div style="flex:1;min-width:140px"><label class="f" for="ss-day">Quando</label><input type="date" id="ss-day" name="day" value="${today}" max="${today}" required></div>
-        <div style="flex:1;min-width:140px"><label class="f">Quanto tempo</label><div class="dur">${[30, 60, 90, 120, 180, 240].map((m, i) => `<label><input type="radio" name="min" value="${m}" ${i === 1 ? "checked" : ""}><span>${m < 60 ? m + " min" : nf(m / 60, 1) + " h"}</span></label>`).join("")}</div></div>
-      </div>
-      <label class="f" for="ss-note">Nota rápida</label>
-      <textarea id="ss-note" name="note" maxlength="2000" placeholder="O que rolou? (opcional)" style="min-height:80px"></textarea>
-      <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn pri">Salvar sessão</button></div>
-    </form>`, "Anotar sessão");
-}
-
 // ------------------------------------------------------------ recomendar
 export async function openRecommend(appid) {
   const name = await nameOf(appid);
@@ -169,7 +153,7 @@ export function openChallenge() {
         <div style="flex:1;min-width:140px"><label class="f" for="ch-start">Começa</label><input type="date" id="ch-start" name="starts_at" value="${d(0)}" required></div>
         <div style="flex:1;min-width:140px"><label class="f" for="ch-end">Termina</label><input type="date" id="ch-end" name="ends_at" value="${d(30)}" required></div>
       </div>
-      <p class="muted small">O placar conta automaticamente o que a família registra (status, sessões e horas da Steam) entre as datas.</p>
+      <p class="muted small">O placar conta automaticamente o que a família registra (status e horas da Steam) entre as datas.</p>
       <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn pri">Criar desafio</button></div>
     </form>`, "Novo desafio");
 }

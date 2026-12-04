@@ -5,7 +5,7 @@ import { demoApi } from "./api-demo.js";
 import { supaApi } from "./api-supabase.js";
 import { pageFeed, renderFeed, pageGame, pageUser, TABS } from "./pages-core.js";
 import { pageFamily, renderFamilyList, pageDraw, drawState, updateDrawCount, runDraw, pageLists, pageList, pageNotifs, pageAccount } from "./pages-more.js";
-import { openLog, paintStars, openSearch, openSession, openRecommend, openListEditor, paintListItems, listEdit, openAddToList, openChallenge } from "./modals.js";
+import { openLog, paintStars, openSearch, openRecommend, openListEditor, paintListItems, listEdit, openAddToList, openChallenge } from "./modals.js";
 
 const CONFIG = Object.assign({ SUPABASE_URL: "", SUPABASE_KEY: "", APP_NAME: "Checkpoint" }, window.CHECKPOINT_CONFIG || {});
 S.config = CONFIG;
@@ -87,7 +87,6 @@ const ACTS = {
   search: (t, ev) => { ev.preventDefault(); openSearch(); },
   reveal: (t) => { const p = document.createElement("p"); p.className = "rev"; p.innerHTML = t.querySelector(".rev").innerHTML; t.replaceWith(p); },
   log: (t) => openLog(Number(t.dataset.appid)),
-  session: (t) => openSession(Number(t.dataset.appid)),
   recommend: (t) => openRecommend(Number(t.dataset.appid)),
   "to-list": (t) => openAddToList(Number(t.dataset.appid)),
   want: async (t) => {
@@ -245,11 +244,6 @@ const FORMS = {
     const appid = await S.api.createCustomGame(name, fd.get("platform"));
     S.names[appid] = name; S.games.set(appid, { appid, name, platform: fd.get("platform"), genres: [] });
     closeModal(); location.hash = L.game(appid); setTimeout(() => openLog(appid), 400);
-  },
-  async session(f) {
-    const fd = new FormData(f);
-    await S.api.addSession({ appid: Number(f.dataset.appid), name: f.dataset.name, played_on: fd.get("day"), minutes: Number(fd.get("min")), note: (fd.get("note") || "").trim() || null });
-    closeModal(); toast("Sessão anotada"); route();
   },
   async rec(f) {
     const fd = new FormData(f), to = fd.getAll("to"), note = (fd.get("note") || "").trim() || null;

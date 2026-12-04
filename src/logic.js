@@ -25,7 +25,6 @@ export const BADGES = [
   { id: "generos",   name: "Explorador de gêneros", desc: "Terminou jogos de 5 gêneros diferentes",     icon: "sparkle", c: "#7ee0c3", test: (d) => d.genres >= 5, prog: (d) => [d.genres, 5] },
   { id: "desencalha",name: "Desencalhador",         desc: "Tirou 5 jogos do backlog e terminou",        icon: "check",   c: "#4fd18b", test: (d) => d.fromBacklog >= 5, prog: (d) => [d.fromBacklog, 5] },
   { id: "popular",   name: "Popular",               desc: "Recebeu 10 curtidas",                        icon: "heart",   c: "#ff5d4b", test: (d) => d.likes >= 10, prog: (d) => [d.likes, 10] },
-  { id: "diario",    name: "Diário em dia",         desc: "Anotou 10 sessões de jogo",                  icon: "list",    c: "#a9b1bb", test: (d) => d.sessions >= 10, prog: (d) => [d.sessions, 10] },
   { id: "dupla",     name: "Dupla dinâmica",        desc: "Terminou um jogo que outra pessoa da família também terminou", icon: "users", c: "#ff8a5c", test: (d) => d.sharedDone >= 1 },
   { id: "largou",    name: "Sem culpa",             desc: "Abandonou 3 jogos (a vida é curta)",         icon: "x",       c: "#ff6b5e", test: (d) => d.dropped >= 3 },
 ];

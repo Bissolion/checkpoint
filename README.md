@@ -21,11 +21,10 @@ A Steam mostra o que cada um tem e quantas horas jogou, mas não é um lugar par
 ### Registro e avaliação
 - **Status de backlog:** Jogando, Quero jogar, Pausado, Zerado, 100% e Abandonei
 - **Nota de ½ a 5 estrelas**, review com **aviso de spoiler** e marcação de favorito
-- **Diário de sessões** ("joguei 2 h hoje", com uma nota rápida)
 - Busca na loja Steam (atalho `/` ou `Ctrl+K`) e cadastro de **jogos fora da Steam** (Switch, PlayStation, Xbox etc.)
 
 ### Social
-- **Feed da família** com registros, reviews, sessões e **horas jogadas detectadas automaticamente pela Steam**
+- **Feed da família** com registros, reviews e **horas jogadas detectadas automaticamente pela Steam**
 - Curtidas, comentários e **reações** (👍 👎 😂 🤯)
 - **Recomendações:** sugerir um jogo para alguém, que vai para o backlog da pessoa com um toque
 - **Notificações** de curtidas, reações, comentários, recomendações, reviews de jogos que você também tem e promoções da sua wishlist
@@ -40,13 +39,12 @@ A Steam mostra o que cada um tem e quantas horas jogou, mas não é um lugar par
 - **Detalhes da loja:** gêneros, co-op/multijogador, Metacritic, data de lançamento e preço
 - **Conquistas** de cada membro por jogo, com sugestão automática de marcar 100%
 - **Lista de desejos da família:** cada um marca "Quero" nos jogos que quer; os preços, o desconto e o menor preço da história vêm do **IsThereAnyDeal**
-- **Links para HowLongToBeat e IsThereAnyDeal** na página de cada jogo
 - **Sincronização diária** automática (opcional)
 
 ### Diversão
 - **"O que a gente joga hoje?":** escolha quem vai jogar e as regras (todos têm o jogo, só co-op, ninguém terminou, nunca aberto, gênero), e uma roleta de capas sorteia o jogo
 - **Desafios em grupo** com placar ("zerar 15 jogos até o Natal")
-- **12 selos** por conquistas na própria rede (Finalizador, Caçador de 100%, Maratonista…)
+- **11 selos** por conquistas na própria rede (Finalizador, Caçador de 100%, Maratonista…)
 
 ### Extras
 - **App instalável** (PWA) no celular e no computador

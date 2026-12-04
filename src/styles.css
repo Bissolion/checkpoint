@@ -178,6 +178,10 @@ time{color:var(--dim);font-size:13px;white-space:nowrap}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .score{background:rgba(16,14,19,.6);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:16px}
 .score .big{font:700 46px/1 var(--disp);letter-spacing:-.04em}
+.hero-side{display:grid;gap:12px;align-self:end}
+.pricebox .big{font-size:32px}
+.pricebox .pl{margin:8px 0 0;font-size:13.5px}
+.pricebox a{color:inherit;text-decoration:underline;text-underline-offset:3px}
 .score .big span{font-size:20px;color:var(--gold);margin-left:4px}
 .hist{display:flex;align-items:flex-end;gap:3px;height:56px;margin:12px 0 6px}
 .hist div{flex:1;border-radius:3px 3px 0 0;background:rgba(255,255,255,.12);min-height:3px}
@@ -230,7 +234,7 @@ time{color:var(--dim);font-size:13px;white-space:nowrap}
   .cols{grid-template-columns:minmax(0,1fr)}
   .side{position:static;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
   .hero .in{grid-template-columns:160px minmax(0,1fr)}
-  .hero .score{grid-column:1/-1}
+  .hero .hero-side{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
   .phead{grid-template-columns:auto minmax(0,1fr)}
   .fam-top,.cols[style]{grid-template-columns:minmax(0,1fr)!important}
   .stats{grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}

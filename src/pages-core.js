@@ -99,7 +99,7 @@ export async function pageFeed() {
     <section>
       <div class="new-pill" id="new-pill" hidden><button class="btn sm pri" data-act="refresh">${ic("sync")} Novidades na família</button></div>
       <h2>Atividade da família</h2>
-      <div class="chips">${[["tudo", "Tudo"], ["reviews", "Reviews"], ["terminados", "Terminados"], ["steam", "Steam"], ["sessoes", "Sessões"], ["backlog", "Backlog"]].map(([k, l]) => `<button class="chip ${S.feedFilter === k ? "on" : ""}" data-act="ff" data-k="${k}">${l}</button>`).join("")}</div>
+      <div class="chips">${[["tudo", "Tudo"], ["reviews", "Reviews"], ["terminados", "Terminados"], ["steam", "Steam"], ["backlog", "Backlog"]].map(([k, l]) => `<button class="chip ${S.feedFilter === k ? "on" : ""}" data-act="ff" data-k="${k}">${l}</button>`).join("")}</div>
       <div id="feed">${renderFeed()}</div>
     </section>
     <aside class="side">
@@ -142,19 +142,27 @@ export function saleItem({ g, s, who }) {
   return `<a href="${L.game(g.appid)}">${cover(g.appid, g.name, "xs")}<div><b>${esc(g.name)}</b><small>${who.map((u) => esc(P(u)?.display_name)).join(", ")} ${who.length > 1 ? "querem" : "quer"}${s.shop ? ` · ${esc(s.shop)}` : ""}</small></div>
     <span class="r"><span class="disc">-${s.cut}%</span><small>${s.price}</small></span></a>`;
 }
-// Caixa de preços do IsThereAnyDeal na página do jogo
+// Caixa de preços do IsThereAnyDeal, no topo da página do jogo (ao lado da nota da família)
 export function itadBox(g, name) {
   const has = g?.itad_price != null || g?.itad_low != null;
-  return `<div class="panel" id="itad-box"><h3>${ic("tag")} Preços <small class="muted" style="font-weight:500">via IsThereAnyDeal</small></h3>
-    ${has ? `${g.itad_price != null ? `<p style="margin:0">Melhor preço agora: <b>${money(g.itad_price, g.itad_currency)}</b>${g.itad_cut ? ` <span class="disc">-${g.itad_cut}%</span>` : ""}${g.itad_shop ? ` na ${g.itad_deal_url ? `<a href="${esc(g.itad_deal_url)}" target="_blank" rel="noopener">${esc(g.itad_shop)}</a>` : esc(g.itad_shop)}` : ""}</p>` : ""}
-      ${g.itad_low != null ? `<p class="muted" style="margin:8px 0 0">Menor preço da história: <b style="color:var(--ink)">${money(g.itad_low, g.itad_currency)}</b>${g.itad_low_shop ? ` (${esc(g.itad_low_shop)})` : ""}</p>` : ""}`
-      : `<p class="muted" style="margin:0;font-size:14px">${S.itadErr ? esc(S.itadErr) : "Buscando preços…"}</p>`}
-    <p style="margin:10px 0 0;font-size:14px"><a href="${esc(itadLink(g, name))}" target="_blank" rel="noopener">${ic("ext")} Ver histórico no IsThereAnyDeal</a></p></div>`;
+  const shop = g?.itad_shop ? (g.itad_deal_url ? `<a href="${esc(g.itad_deal_url)}" target="_blank" rel="noopener">${esc(g.itad_shop)}</a>` : esc(g.itad_shop)) : "";
+  return `<div class="score pricebox" id="itad-box" data-appid="${g?.appid ?? ""}" ${has || S.itadErr ? "" : 'data-loading="1"'}><div class="muted" style="font-size:13px;font-weight:600">Melhor preço</div>
+    ${has ? `${g.itad_price != null ? `<div class="big">${money(g.itad_price, g.itad_currency)}</div>
+        <p class="pl">${g.itad_cut ? `<span class="disc">-${g.itad_cut}%</span> ` : ""}${shop ? `na ${shop}` : ""}</p>` : ""}
+      ${g.itad_low != null ? `<p class="pl muted">Menor da história: <b>${money(g.itad_low, g.itad_currency)}</b>${g.itad_low_shop ? ` (${esc(g.itad_low_shop)})` : ""}</p>` : ""}`
+      : `<p class="pl muted">${S.itadErr ? esc(S.itadErr) : "Buscando preços…"}</p>`}
+    <p class="pl"><a href="${esc(itadLink(g, name))}" target="_blank" rel="noopener">${ic("ext")} Histórico no IsThereAnyDeal</a></p></div>`;
 }
 export async function loadItad(appid, name) {
   try { const [g] = await S.api.prices([appid]); if (g) S.games.set(appid, { ...S.games.get(appid), ...g }); S.itadErr = g && g.itad_price == null && g.itad_low == null ? "O IsThereAnyDeal não tem preço para este jogo." : null; }
   catch (e) { S.itadErr = e.message; }
-  for (let i = 0; i < 10; i++) { const box = document.getElementById("itad-box"); if (box) { box.outerHTML = itadBox(S.games.get(appid), name); return; } await new Promise((r) => setTimeout(r, 200)); }
+  // a página pode ser desenhada depois desta resposta: espera a caixa aparecer (até 6 s) e troca o "Buscando…"
+  for (let i = 0; i < 30; i++) {
+    const box = document.getElementById("itad-box");
+    if (box && box.dataset.loading && Number(box.dataset.appid) === appid) box.outerHTML = itadBox({ appid, ...S.games.get(appid) }, name);
+    else if (box && !box.dataset.loading && Number(box.dataset.appid) === appid && i > 5) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
 }
 
 // ------------------------------------------------------------ página do jogo
@@ -191,19 +199,17 @@ export async function pageGame(appid) {
         ${chips ? `<div class="chips-s">${chips}</div>` : ""}
         ${g?.description ? `<p class="desc">${esc(g.description)}</p>` : ""}
         <div class="row"><button class="btn pri" data-act="log" data-appid="${appid}">${mine ? ic("edit") + " Editar registro" : ic("plus") + " Registrar"}</button>
-          <button class="btn ghost" data-act="session" data-appid="${appid}">${ic("clock")} Sessão</button>
           <button class="btn ghost" data-act="recommend" data-appid="${appid}">${ic("send")} Recomendar</button>
           <button class="btn ${iWant ? "pri" : "ghost"}" data-act="want" data-appid="${appid}" data-on="${iWant ? 0 : 1}">${ic("gift")} ${iWant ? "Na sua lista de desejos" : "Quero"}</button>
           <button class="btn ghost" data-act="to-list" data-appid="${appid}">${ic("list")} ${inLists ? `Em ${inLists} lista${inLists > 1 ? "s" : ""}` : "Lista"}</button>
-          <a class="btn ghost" href="https://howlongtobeat.com/?q=${encodeURIComponent(name)}" target="_blank" rel="noopener" title="Quanto tempo leva para zerar">${ic("clock")} HowLongToBeat</a>
-          <a class="btn ghost" href="${esc(itadLink(g, name))}" target="_blank" rel="noopener" title="Menor preço e histórico de promoções">${ic("tag")} IsThereAnyDeal</a>
           ${appid > 0 ? `<a class="btn ghost" href="https://store.steampowered.com/app/${appid}" target="_blank" rel="noopener">${ic("ext")} Steam${g?.discount_percent ? ` <span class="disc">-${g.discount_percent}%</span>` : ""}</a>` : ""}</div>
         ${mine ? `<p style="margin:14px 0 0" class="row">Você: ${tag(mine.status)} <span class="stars">${starsText(mine.rating)}</span></p>` : ""}
         ${suggest100 ? `<div class="suggest">${ic("trophy")} Você tem todas as ${myAch.total} conquistas. <button class="btn sm pri" data-act="mark100" data-appid="${appid}">Marcar como 100%</button></div>` : ""}</div>
-      <div class="score"><div class="muted" style="font-size:13px;font-weight:600">Nota da família</div>
+      <div class="hero-side"><div class="score"><div class="muted" style="font-size:13px;font-weight:600">Nota da família</div>
         <div class="big">${ratings.length ? nf(avg(ratings), 1) : "—"}${ratings.length ? "<span>★</span>" : ""}</div>
         <div class="hist">${bins.map((b, i) => `<div class="${b ? "h" : ""}" style="height:${(b / mx) * 100}%" title="${(i + 1) / 2} ★: ${b}"></div>`).join("")}</div>
         <div class="hist-l"><span>½</span><span>${plural(ratings.length, "avaliação", "avaliações")}</span><span>5</span></div></div>
+        ${itadBox({ appid, ...g }, name)}</div>
     </div></section>
   <div class="cols">
     <section><h2>Registros da família <small>${ents.length}</small></h2>
@@ -218,7 +224,6 @@ export async function pageGame(appid) {
       ${appid > 0 && owners.length ? `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="margin:0">Conquistas</h3>${S.demo ? "" : `<button class="btn sm ghost" data-act="ach" data-appid="${appid}">${ic("sync")} Atualizar</button>`}</div>
         ${ach.filter((x) => x.total > 0).length ? bars(ach.filter((x) => x.total > 0).sort((a, b) => b.unlocked / b.total - a.unlocked / a.total).map((x) => ({ label: `<span class="row nm" style="gap:8px">${avatar(P(x.user_id), "xs")} ${esc(P(x.user_id)?.display_name)}</span>`, pct: (x.unlocked / x.total) * 100, value: `${x.unlocked}/${x.total}`, color: x.unlocked === x.total ? "var(--gold)" : "" })))
           : `<p class="muted" style="margin:0;font-size:14px">${ach.length ? "Este jogo não tem conquistas, ou os perfis estão privados." : "Toque em Atualizar para buscar as conquistas de quem tem o jogo."}</p>`}</div>` : ""}
-      ${itadBox(g, name)}
       ${wants.length ? `<div class="panel"><h3>${ic("gift")} Na lista de desejos</h3><p style="margin:0">${wants.map((u) => `${avatar(P(u), "xs")} ${esc(P(u)?.display_name)}`).join(" &nbsp; ")}</p>
         ${owners.length ? `<p class="muted" style="margin:10px 0 0;font-size:14px">Dica: ${esc(P(owners[0].user_id)?.display_name)} já tem, então dá para jogar pela biblioteca da família.</p>` : ""}</div>` : ""}
     </aside>
