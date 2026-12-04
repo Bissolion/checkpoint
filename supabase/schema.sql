@@ -35,6 +35,18 @@ alter table public.games add column if not exists discount_percent int default 0
 alter table public.games add column if not exists price_updated_at timestamptz;
 alter table public.games add column if not exists details_at       timestamptz;
 alter table public.games add column if not exists platform         text;   -- preenchido só em jogos fora da Steam
+-- Preços do IsThereAnyDeal (preenchidos pela função steam, ação "prices")
+alter table public.games add column if not exists itad_id          text;
+alter table public.games add column if not exists itad_url         text;   -- página do jogo no IsThereAnyDeal
+alter table public.games add column if not exists itad_price       numeric; -- menor preço agora
+alter table public.games add column if not exists itad_regular     numeric; -- preço cheio nessa loja
+alter table public.games add column if not exists itad_cut         int;     -- % de desconto
+alter table public.games add column if not exists itad_shop        text;
+alter table public.games add column if not exists itad_deal_url    text;
+alter table public.games add column if not exists itad_low         numeric; -- menor preço histórico
+alter table public.games add column if not exists itad_low_shop    text;
+alter table public.games add column if not exists itad_currency    text;
+alter table public.games add column if not exists itad_at          timestamptz;
 
 create table if not exists public.library (
   user_id          uuid   not null references public.profiles(id) on delete cascade,
@@ -154,6 +166,15 @@ create table if not exists public.wishlist (
   primary key (user_id, appid)
 );
 
+-- Lista de desejos do próprio Checkpoint (independente da wishlist da Steam)
+create table if not exists public.wants (
+  user_id    uuid   not null default auth.uid() references public.profiles(id) on delete cascade,
+  appid      bigint not null references public.games(appid) on delete cascade,
+  note       text,
+  created_at timestamptz not null default now(),
+  primary key (user_id, appid)
+);
+
 create table if not exists public.achievements (
   user_id    uuid   not null references public.profiles(id) on delete cascade,
   appid      bigint not null references public.games(appid) on delete cascade,
@@ -185,6 +206,7 @@ create index if not exists sessions_created_idx on public.sessions (created_at d
 create index if not exists notif_user_idx       on public.notifications (user_id, created_at desc);
 create index if not exists list_items_list_idx  on public.list_items (list_id);
 create index if not exists wishlist_appid_idx   on public.wishlist (appid);
+create index if not exists wants_appid_idx      on public.wants (appid);
 
 -- Configurações privadas (não ficam acessíveis pelo site)
 create schema if not exists private;
@@ -341,6 +363,7 @@ alter table public.recommendations enable row level security;
 alter table public.lists           enable row level security;
 alter table public.list_items      enable row level security;
 alter table public.wishlist        enable row level security;
+alter table public.wants           enable row level security;
 alter table public.achievements    enable row level security;
 alter table public.challenges      enable row level security;
 
@@ -348,7 +371,7 @@ alter table public.challenges      enable row level security;
 do $$ declare r record; begin
   for r in select policyname, tablename from pg_policies where schemaname = 'public' and tablename in
     ('profiles','games','library','entries','likes','reactions','comments','activity','sessions','notifications',
-     'recommendations','lists','list_items','wishlist','achievements','challenges')
+     'recommendations','lists','list_items','wishlist','wants','achievements','challenges')
   loop execute format('drop policy %I on public.%I', r.policyname, r.tablename); end loop;
 end $$;
 
@@ -366,6 +389,7 @@ create policy ler on public.recommendations for select to authenticated using (t
 create policy ler on public.lists           for select to authenticated using (true);
 create policy ler on public.list_items      for select to authenticated using (true);
 create policy ler on public.wishlist        for select to authenticated using (true);
+create policy ler on public.wants           for select to authenticated using (true);
 create policy ler on public.achievements    for select to authenticated using (true);
 create policy ler on public.challenges      for select to authenticated using (true);
 create policy ler_minhas on public.notifications for select to authenticated using (user_id = (select auth.uid()));
@@ -413,11 +437,15 @@ create policy inserir on public.challenges for insert to authenticated with chec
 create policy editar  on public.challenges for update to authenticated using (created_by = (select auth.uid()));
 create policy apagar  on public.challenges for delete to authenticated using (created_by = (select auth.uid()));
 
+create policy inserir on public.wants for insert to authenticated with check (user_id = (select auth.uid()));
+create policy editar  on public.wants for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy apagar  on public.wants for delete to authenticated using (user_id = (select auth.uid()));
+
 -- activity, wishlist e achievements são escritos só pelo servidor (função steam e gatilhos)
 
 -- ============================================================ TEMPO REAL
 do $$ declare t text; begin
-  foreach t in array array['entries','comments','likes','reactions','sessions','activity','notifications','recommendations'] loop
+  foreach t in array array['entries','comments','likes','reactions','sessions','activity','notifications','recommendations','wants'] loop
     begin execute format('alter publication supabase_realtime add table public.%I', t);
     exception when others then null; end;
   end loop;

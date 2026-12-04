@@ -247,6 +247,27 @@ export function demoApi() {
     async search(term) { const t = term.toLowerCase(); return wait(Object.values(db.games).filter((g) => g.appid > 0 && g.name.toLowerCase().includes(t)).map((g) => ({ appid: g.appid, name: g.name }))); },
     async achievements(appid) { return wait(db.achievements.filter((a) => a.appid === appid)); },
     async wishlistAll() { return wait(db.wishlist); },
+    async wants() {
+      db.wants ||= db.wishlist.map((w) => ({ user_id: w.user_id, appid: w.appid, note: null, created_at: w.added_at }));
+      return wait(db.wants.slice().sort(byDate("created_at")));
+    },
+    async setWant(appid, n, on) {
+      await this.wants(); ensureGame(appid, n);
+      db.wants = db.wants.filter((w) => !(w.user_id === "me" && w.appid === appid));
+      if (on) db.wants.push({ user_id: "me", appid, note: null, created_at: now() });
+      save();
+    },
+    async prices(appids) {
+      // preços de exemplo, no formato que a função devolve
+      for (const a of appids) {
+        const g = db.games[a]; if (!g || g.itad_at) continue;
+        const base = g.price_initial ? g.price_initial / 100 : 49.99 + (Math.abs(a) % 150);
+        const cut = Math.abs(a) % 3 === 0 ? 0 : [20, 35, 50, 75][Math.abs(a) % 4];
+        Object.assign(g, { itad_price: +(base * (1 - cut / 100)).toFixed(2), itad_regular: base, itad_cut: cut, itad_shop: ["Steam", "Nuuvem", "GOG", "Green Man Gaming"][Math.abs(a) % 4],
+          itad_low: +(base * 0.4).toFixed(2), itad_low_shop: "Steam", itad_currency: "BRL", itad_url: null, itad_at: now() });
+      }
+      save(); return wait(appids.map((a) => db.games[a]).filter(Boolean));
+    },
 
     async activity({ user_id, since, kinds, limit } = {}) {
       let r = db.activity.slice().sort(byDate("created_at"));

@@ -58,6 +58,12 @@ Em https://steamcommunity.com/dev/apikey (domínio: qualquer nome), copie a chav
 3. Na função, vá em **Details** e **desligue "Enforce JWT verification"** → salve. A função confere o login por conta própria; isso é necessário para a sincronização diária funcionar.
 4. **Edge Functions** → **Secrets** → adicione `STEAM_API_KEY` com a chave do passo 4.
 
+### 5b. Preços do IsThereAnyDeal (lista de desejos)
+1. Crie uma conta em https://isthereanydeal.com e registre um app em https://isthereanydeal.com/apps/my/ para receber a **API key**.
+2. No Supabase: **Edge Functions → Secrets** → adicione `ITAD_API_KEY` com essa chave.
+3. Se você já tinha publicado a função antes, cole de novo o `supabase/steam-function.ts` atualizado e clique em **Deploy**.
+Sem essa chave o site funciona normalmente, só não mostra preços.
+
 ### 6. Conectar o site ao Supabase
 1. **Project Settings** → **API Keys**: copie a **Project URL** e a chave **publishable** (ou **anon public**).
 2. Abra `dist/index.html` num editor de texto e preencha no topo:
@@ -84,6 +90,9 @@ Em https://steamcommunity.com/dev/apikey (domínio: qualquer nome), copie a chav
 Quando todos tiverem conta: **Authentication** → **Sign In / Providers** → desligue **Allow new users to sign up**.
 
 ---
+
+## Atualizando uma instalação que já existe
+Quando o código ganhar tabelas novas (como a lista de desejos), rode de novo o `supabase/schema.sql` inteiro no **SQL Editor**: ele é feito para rodar por cima, sem apagar nada. Se a função `steam` mudou, cole o `supabase/steam-function.ts` de novo e faça **Deploy**.
 
 ## Opcionais (`supabase/extras.sql`)
 

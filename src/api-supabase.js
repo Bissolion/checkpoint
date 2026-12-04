@@ -108,6 +108,13 @@ export function supaApi(sb) {
       if (refresh && appid > 0) return (await steam("achievements", { appid })).achievements;
       return ok(await sb.from("achievements").select("*").eq("appid", appid));
     },
+    // lista de desejos do Checkpoint + preços do IsThereAnyDeal
+    async wants() { return (await all(() => sb.from("wants").select("user_id, appid, note, created_at").order("created_at", { ascending: false }).order("appid"))).map((r) => ({ ...r, appid: N(r.appid) })); },
+    async setWant(appid, name, on) {
+      if (on) { await upsertGames([{ appid, name }]); ok(await sb.from("wants").upsert({ user_id: me.id, appid }, { onConflict: "user_id,appid" })); }
+      else ok(await sb.from("wants").delete().eq("user_id", me.id).eq("appid", appid));
+    },
+    async prices(appids) { return ((await steam("prices", { appids })).games || []).map((g) => ({ ...g, appid: N(g.appid) })); },
     async wishlistAll() { return (await all(() => sb.from("wishlist").select("user_id, appid, priority, added_at").order("user_id").order("appid"))).map((r) => ({ ...r, appid: N(r.appid) })); },
 
     // ---------------- atividade e sessões

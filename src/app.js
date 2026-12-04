@@ -1,6 +1,6 @@
 // Checkpoint: inicialização, rotas, ações e formulários.
 import { S } from "./state.js";
-import { $, $$, esc, ic, LOGO, avatar, toast, closeModal, empty, skel, L, P, plural } from "./ui.js";
+import { $, $$, esc, ic, LOGO, avatar, toast, closeModal, empty, skel, L, P, plural, gname } from "./ui.js";
 import { demoApi } from "./api-demo.js";
 import { supaApi } from "./api-supabase.js";
 import { pageFeed, renderFeed, pageGame, pageUser, TABS } from "./pages-core.js";
@@ -90,6 +90,13 @@ const ACTS = {
   session: (t) => openSession(Number(t.dataset.appid)),
   recommend: (t) => openRecommend(Number(t.dataset.appid)),
   "to-list": (t) => openAddToList(Number(t.dataset.appid)),
+  want: async (t) => {
+    const appid = Number(t.dataset.appid), on = t.dataset.on === "1";
+    t.disabled = true;
+    await S.api.setWant(appid, gname(appid), on);
+    toast(on ? "Adicionado à sua lista de desejos" : "Tirado da sua lista de desejos");
+    route();
+  },
   shelf: (t) => { const s = $("#shelf"); if (s) s.scrollBy({ left: Number(t.dataset.d) * s.clientWidth * 0.8, behavior: S.reduce ? "auto" : "smooth" }); },
   ff: (t) => { S.feedFilter = t.dataset.k; $$('[data-act="ff"]').forEach((c) => c.classList.toggle("on", c === t)); $("#feed").innerHTML = renderFeed(); },
   refresh: () => route(),

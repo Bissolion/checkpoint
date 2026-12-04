@@ -29,6 +29,8 @@ export const hours = (m) => (!m ? "—" : m < 60 ? `${m} min` : `${nf(m / 60, m 
 export const starsText = (r) => (r ? "★".repeat(Math.floor(r)) + (r % 1 ? "½" : "") : "");
 export const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 export const brl = (cents) => (cents == null ? "" : (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
+export const money = (v, cur = "BRL") => (v == null ? "" : Number(v).toLocaleString("pt-BR", { style: "currency", currency: cur || "BRL" }));
+export const itadLink = (g, name) => g?.itad_url || `https://isthereanydeal.com/search/?q=${encodeURIComponent(name || g?.name || "")}`;
 export const plural = (n, one, many) => `${nf(n)} ${n === 1 ? one : many}`;
 export function ago(iso) {
   const s = (Date.now() - new Date(iso)) / 1000;

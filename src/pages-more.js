@@ -1,6 +1,6 @@
 // Páginas: família, sorteio, listas, notificações, conta.
 import { S } from "./state.js";
-import { STATUS, DONE, REACTIONS, esc, nf, hours, starsText, avg, ago, plural, brl, ic, cover, avatar, empty, L, P, gname, poster, bars, $, $$, hue } from "./ui.js";
+import { STATUS, DONE, REACTIONS, esc, nf, hours, starsText, avg, ago, plural, brl, money, ic, cover, avatar, empty, L, P, gname, poster, bars, $, $$, hue } from "./ui.js";
 import { compat, challengeProgress, CHALLENGE_KINDS, drawPool, badgeData, earned } from "./logic.js";
 import { saleRows, saleItem, listCard, recRow } from "./pages-core.js";
 
@@ -8,10 +8,15 @@ import { saleRows, saleItem, listCard, recRow } from "./pages-core.js";
 let FAMILY = null;
 export async function pageFamily() {
   const [lib, ents, games, wish, challenges, acts, sess] = await Promise.all([
-    S.api.allLibrary(), S.api.entries({}), S.api.allGames(), S.api.wishlistAll(), S.api.challenges(),
+    S.api.allLibrary(), S.api.entries({}), S.api.allGames(), S.api.wants(), S.api.challenges(),
     S.api.activity({ kinds: ["status", "played"] }), S.api.sessions({}),
   ]);
   for (const g of games) S.games.set(g.appid, g);
+  // atualiza os preços da lista de desejos (espera no máximo 4 s; o resto aparece na próxima visita)
+  if (wish.length) {
+    const upd = S.api.prices([...new Set(wish.map((w) => w.appid))]).then((gs) => gs.forEach((g) => S.games.set(g.appid, { ...S.games.get(g.appid), ...g }))).catch(() => {});
+    await Promise.race([upd, new Promise((r) => setTimeout(r, 4000))]);
+  }
   const map = new Map();
   for (const l of lib) {
     if (!map.has(l.appid)) map.set(l.appid, { appid: l.appid, name: gname(l.appid), owners: new Map(), minutes: 0, ratings: [], done: 0, logs: 0 });
@@ -45,7 +50,7 @@ export async function pageFamily() {
   </section>
   ${together.length ? `<h2>Para jogar juntos <small>multijogador, mais de um tem, ninguém terminou</small></h2><div class="shelf sm">${together.map((g) => poster(g.appid, g.name, { cap: `<span class="avs">${[...g.owners.keys()].slice(0, 4).map((u) => avatar(P(u), "xs")).join("")}</span>`, right: hours(g.minutes) })).join("")}</div>` : ""}
   ${wishShelf(wish, map)}
-  ${sales.length ? `<h2 style="margin-top:30px">Promoções na wishlist da família</h2><div class="panel"><div class="plist sales">${sales.map(saleItem).join("")}</div></div>` : ""}
+  ${sales.length ? `<h2 style="margin-top:30px">Promoções na lista de desejos</h2><div class="panel"><div class="plist sales">${sales.map(saleItem).join("")}</div></div>` : ""}
   <h2 style="margin-top:34px">Todos os jogos</h2>
   <div class="row filters">
     <input type="search" id="fam-q" placeholder="Filtrar por nome" data-chg="fam">
@@ -59,11 +64,13 @@ export async function pageFamily() {
 function wishShelf(wish, owned) {
   const by = new Map();
   for (const w of wish) { if (!by.has(w.appid)) by.set(w.appid, []); if (!by.get(w.appid).includes(w.user_id)) by.get(w.appid).push(w.user_id); }
-  if (!by.size) return "";
+  if (!by.size) return `<h2 style="margin-top:30px">Lista de desejos da família</h2>${empty("Ninguém quer nada ainda. Abra um jogo e toque em “Quero”.")}`;
   const rows = [...by.entries()].map(([appid, who]) => ({ appid, who, g: S.games.get(appid), have: owned.get(appid)?.owners.size || 0 }))
-    .sort((a, b) => b.who.length - a.who.length || (b.g?.discount_percent || 0) - (a.g?.discount_percent || 0) || gname(a.appid).localeCompare(gname(b.appid)));
-  const price = (g) => !g ? "" : g.is_free ? "Grátis" : g.discount_percent ? `<span class="disc">-${g.discount_percent}%</span> ${brl(g.price_final)}` : g.price_final != null ? brl(g.price_final) : "";
-  return `<h2 style="margin-top:30px">Wishlist da família <small>${plural(rows.length, "jogo", "jogos")} · quanto mais gente quer, mais na frente</small></h2>
+    .sort((a, b) => b.who.length - a.who.length || (b.g?.itad_cut || b.g?.discount_percent || 0) - (a.g?.itad_cut || a.g?.discount_percent || 0) || gname(a.appid).localeCompare(gname(b.appid)));
+  const price = (g) => !g ? "" : g.is_free ? "Grátis"
+    : g.itad_price != null ? `${g.itad_cut ? `<span class="disc">-${g.itad_cut}%</span> ` : ""}${money(g.itad_price, g.itad_currency)}`
+    : g.discount_percent ? `<span class="disc">-${g.discount_percent}%</span> ${brl(g.price_final)}` : g.price_final != null ? brl(g.price_final) : "";
+  return `<h2 style="margin-top:30px">Lista de desejos da família <small>${plural(rows.length, "jogo", "jogos")} · toque em “Quero” na página de um jogo para adicionar</small></h2>
   <div class="shelf sm">${rows.map((x) => poster(x.appid, x.g?.name, {
     cap: `<span class="avs" title="${esc(x.who.map((u) => P(u)?.display_name).join(", "))} ${x.who.length > 1 ? "querem" : "quer"}${x.have ? ` · ${x.have} já tem` : ""}">${x.who.slice(0, 4).map((u) => avatar(P(u), "xs")).join("")}</span>`,
     right: price(x.g),

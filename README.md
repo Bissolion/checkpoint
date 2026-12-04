@@ -39,7 +39,8 @@ A Steam mostra o que cada um tem e quantas horas jogou, mas não é um lugar par
 - **Pilha da vergonha:** jogos comprados e nunca abertos
 - **Detalhes da loja:** gêneros, co-op/multijogador, Metacritic, data de lançamento e preço
 - **Conquistas** de cada membro por jogo, com sugestão automática de marcar 100%
-- **Wishlist e promoções:** avisa quando um jogo da lista de desejos de alguém entra em promoção e mostra quem da família já tem o jogo
+- **Lista de desejos da família:** cada um marca "Quero" nos jogos que quer; os preços, o desconto e o menor preço da história vêm do **IsThereAnyDeal**
+- **Links para HowLongToBeat e IsThereAnyDeal** na página de cada jogo
 - **Sincronização diária** automática (opcional)
 
 ### Diversão

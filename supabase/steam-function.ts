@@ -9,12 +9,14 @@
 //   sync                 importa a biblioteca de quem chamou, gera atividade, wishlist, promoções e detalhes
 //   details {appids}     preenche gêneros, co-op, Metacritic, preço (até 10 jogos)
 //   achievements {appid} conquistas de cada membro da família que tem o jogo
-//   sync_all             (cron, com header x-cron-secret) sincroniza todo mundo
+//   prices {appids}      preços do IsThereAnyDeal (preço atual, menor histórico, link) — precisa de ITAD_API_KEY
+//   sync_all             (cron, com header x-cron-secret) sincroniza todo mundo e atualiza preços da lista de desejos
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const KEY = Deno.env.get("STEAM_API_KEY");
 const CRON_SECRET = Deno.env.get("CRON_SECRET");
+const ITAD_KEY = Deno.env.get("ITAD_API_KEY");
 const db = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SERVICE_KEY") ?? Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -229,12 +231,69 @@ async function achievements(appid: number) {
   return out;
 }
 
+// ------------------------------------------------------------ IsThereAnyDeal
+const ITAD = "https://api.isthereanydeal.com";
+async function itadGet(path: string, params: Record<string, string>) {
+  const q = new URLSearchParams({ ...params, key: ITAD_KEY! });
+  const r = await fetch(`${ITAD}${path}?${q}`);
+  if (r.status === 401 || r.status === 403) throw new Error("O IsThereAnyDeal recusou a chave. Confira o secret ITAD_API_KEY.");
+  if (r.status === 429) throw new Error("O IsThereAnyDeal pediu uma pausa. Tente de novo em alguns minutos.");
+  if (!r.ok) return null;
+  return r.json();
+}
+async function itadPrices(appids: number[], force = false) {
+  if (!ITAD_KEY) throw new Error("Falta o secret ITAD_API_KEY na função do Supabase (veja o LEIAME).");
+  const ids = [...new Set(appids.map(Number).filter((n) => n !== 0))].slice(0, 60);
+  if (!ids.length) return [];
+  const rows = must(await db.from("games").select("appid, name, itad_id, itad_at").in("appid", ids)) as any[];
+  const fresh = new Date(Date.now() - 6 * 3600e3).toISOString();
+  const todo = rows.filter((g) => force || !g.itad_at || g.itad_at < fresh);
+  // 1. descobre o ID do jogo no IsThereAnyDeal (pela Steam ou pelo nome)
+  const idOf = new Map<string, number>();
+  for (const g of todo) {
+    let id = g.itad_id;
+    if (!id) {
+      const appid = Number(g.appid);
+      const d = await itadGet("/games/lookup/v1", appid > 0 ? { appid: String(appid) } : { title: g.name });
+      const game = d?.found ? d.game : null;
+      if (!game) { await db.from("games").update({ itad_at: now() }).eq("appid", g.appid); continue; }
+      id = game.id;
+      await db.from("games").update({ itad_id: id, itad_url: game.slug ? `https://isthereanydeal.com/game/${game.slug}/info/` : null }).eq("appid", g.appid);
+    }
+    idOf.set(id, Number(g.appid));
+  }
+  // 2. preço atual e menor preço histórico no Brasil
+  const list = [...idOf.keys()];
+  for (let i = 0; i < list.length; i += 100) {
+    const chunk = list.slice(i, i + 100);
+    const r = await fetch(`${ITAD}/games/overview/v2?country=BR&key=${ITAD_KEY}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(chunk),
+    });
+    if (!r.ok) throw new Error(`O IsThereAnyDeal respondeu com erro ${r.status}.`);
+    const d = await r.json();
+    for (const p of d?.prices || []) {
+      const appid = idOf.get(p.id); if (appid == null) continue;
+      const cur = p.current, low = p.lowest;
+      const patch: Record<string, unknown> = {
+        itad_price: cur?.price?.amount ?? null, itad_regular: cur?.regular?.amount ?? null, itad_cut: cur?.cut ?? null,
+        itad_shop: cur?.shop?.name ?? null, itad_deal_url: cur?.url ?? null,
+        itad_low: low?.price?.amount ?? null, itad_low_shop: low?.shop?.name ?? null,
+        itad_currency: cur?.price?.currency ?? low?.price?.currency ?? null, itad_at: now(),
+      };
+      if (p.urls?.game) patch.itad_url = p.urls.game;
+      await db.from("games").update(patch).eq("appid", appid);
+    }
+    for (const id of chunk) if (!(d?.prices || []).some((p: any) => p.id === id)) await db.from("games").update({ itad_at: now() }).eq("appid", idOf.get(id)!);
+  }
+  return must(await db.from("games").select("*").in("appid", ids));
+}
+
 // ------------------------------------------------------------ roteador
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    if (!KEY) return json({ error: "Falta o secret STEAM_API_KEY na função do Supabase." });
     const body = await req.json().catch(() => ({}));
+    if (!KEY && body.action !== "prices") return json({ error: "Falta o secret STEAM_API_KEY na função do Supabase." });
 
     if (body.action === "sync_all") {
       if (!CRON_SECRET || req.headers.get("x-cron-secret") !== CRON_SECRET) return json({ error: "Não autorizado." }, 401);
@@ -243,6 +302,12 @@ Deno.serve(async (req) => {
       for (const p of people) {
         try { results.push({ id: p.id, ...(await syncUser(p)) }); }
         catch (e) { results.push({ id: p.id, error: String((e as Error).message) }); }
+      }
+      if (ITAD_KEY) {
+        try {
+          const w = must(await db.from("wants").select("appid")) as any[];
+          await itadPrices(w.map((x) => Number(x.appid)), true);
+        } catch (e) { results.push({ itad_error: String((e as Error).message) }); }
       }
       return json({ results });
     }
@@ -276,6 +341,10 @@ Deno.serve(async (req) => {
       const todo = ids.filter((id: number) => { const g = stale.find((s) => Number(s.appid) === id); return !g || !g.details_at || g.details_at < week; });
       await fetchDetails(todo);
       return json({ games: must(await db.from("games").select("*").in("appid", ids)) });
+    }
+
+    if (body.action === "prices") {
+      return json({ games: await itadPrices(Array.isArray(body.appids) ? body.appids : []) });
     }
 
     if (body.action === "achievements") {

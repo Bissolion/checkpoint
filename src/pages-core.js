@@ -1,6 +1,6 @@
 // Páginas principais: feed, jogo e perfil.
 import { S } from "./state.js";
-import { hue, STATUS, DONE, REACTIONS, esc, nl, nf, hours, starsText, avg, ago, dayLabel, plural, brl, ic, cover, art, avatar, tag, badge, empty, L, P, userLink, gname, poster, bars, CDN } from "./ui.js";
+import { hue, STATUS, DONE, REACTIONS, esc, nl, nf, hours, starsText, avg, ago, dayLabel, plural, brl, money, itadLink, ic, cover, art, avatar, tag, badge, empty, L, P, userLink, gname, poster, bars, CDN } from "./ui.js";
 import { compat, badgeData, earned, BADGES } from "./logic.js";
 
 // ------------------------------------------------------------ cartões do feed
@@ -63,7 +63,7 @@ let FEED = [];
 export async function pageFeed() {
   const [ents, marked, sess, acts, recs, wish, challenges, lib] = await Promise.all([
     S.api.entries({ limit: 60 }), S.api.entries({ status: "jogando" }), S.api.sessions({ limit: 40 }),
-    S.api.activity({ kinds: ["played", "import"], limit: 80 }), S.api.recsFor(S.me.id), S.api.wishlistAll(), S.api.challenges(),
+    S.api.activity({ kinds: ["played", "import"], limit: 80 }), S.api.recsFor(S.me.id), S.api.wants(), S.api.challenges(),
     S.api.allLibrary().catch(() => []),
   ]);
   // "Jogando": marcados como jogando + quem jogou 2 h ou mais nas últimas 2 semanas na Steam
@@ -105,7 +105,7 @@ export async function pageFeed() {
     <aside class="side">
       ${recs.length ? `<div class="panel hot"><h3>${ic("gift")} Recomendados para você</h3>${recs.map(recRow).join("")}</div>` : ""}
       ${active ? `<a class="panel chal-mini" href="#familia">${ic("trophy")}<div><b>${esc(active.title)}</b><small>Desafio da família · veja o placar</small></div></a>` : ""}
-      ${sales.length ? `<div class="panel"><h3>${ic("tag")} Promoção na wishlist</h3><div class="plist">${sales.map(saleItem).join("")}</div></div>` : ""}
+      ${sales.length ? `<div class="panel"><h3>${ic("tag")} Promoção na lista de desejos</h3><div class="plist">${sales.map(saleItem).join("")}</div></div>` : ""}
       <div class="panel"><h3>Família · ${people.length}</h3><div class="plist">${people.map((p) => `<a href="${L.user(p.id)}">${avatar(p, "md")}<div><b>${esc(p.display_name)}${p.id === S.me.id ? " (você)" : ""}</b><small>${p.steam_name ? "Steam: " + esc(p.steam_name) : "Steam não vinculada"}</small></div></a>`).join("")}</div></div>
     </aside>
   </div>`;
@@ -129,21 +129,39 @@ export function recRow(r) {
     ${r.note ? `<p class="rev small">“${esc(r.note)}”</p>` : ""}
     <div class="row" style="margin-top:8px"><button class="btn sm pri" data-act="rec-ok" data-id="${esc(r.id)}" data-appid="${r.appid}">Pôr no backlog</button><button class="btn sm ghost" data-act="rec-no" data-id="${esc(r.id)}">Dispensar</button></div></div></div>`;
 }
-export function saleRows(wish) {
+// Promoções da lista de desejos do Checkpoint (preço do IsThereAnyDeal; se não houver, o da Steam)
+export const saleOf = (g) => !g ? null
+  : g.itad_cut > 0 ? { cut: g.itad_cut, price: money(g.itad_price, g.itad_currency), shop: g.itad_shop }
+  : g.discount_percent > 0 ? { cut: g.discount_percent, price: brl(g.price_final), shop: "Steam" } : null;
+export function saleRows(wants) {
   const by = new Map();
-  for (const w of wish) { const g = S.games.get(w.appid); if (!g?.discount_percent) continue; if (!by.has(w.appid)) by.set(w.appid, { g, who: [] }); by.get(w.appid).who.push(w.user_id); }
-  return [...by.values()].sort((a, b) => b.g.discount_percent - a.g.discount_percent);
+  for (const w of wants) { const g = S.games.get(w.appid); const s = saleOf(g); if (!s) continue; if (!by.has(w.appid)) by.set(w.appid, { g, s, who: [] }); by.get(w.appid).who.push(w.user_id); }
+  return [...by.values()].sort((a, b) => b.s.cut - a.s.cut);
 }
-export function saleItem({ g, who }) {
-  return `<a href="${L.game(g.appid)}">${cover(g.appid, g.name, "xs")}<div><b>${esc(g.name)}</b><small>${who.map((u) => esc(P(u)?.display_name)).join(", ")} ${who.length > 1 ? "querem" : "quer"}</small></div>
-    <span class="r"><span class="disc">-${g.discount_percent}%</span><small>${brl(g.price_final)}</small></span></a>`;
+export function saleItem({ g, s, who }) {
+  return `<a href="${L.game(g.appid)}">${cover(g.appid, g.name, "xs")}<div><b>${esc(g.name)}</b><small>${who.map((u) => esc(P(u)?.display_name)).join(", ")} ${who.length > 1 ? "querem" : "quer"}${s.shop ? ` · ${esc(s.shop)}` : ""}</small></div>
+    <span class="r"><span class="disc">-${s.cut}%</span><small>${s.price}</small></span></a>`;
+}
+// Caixa de preços do IsThereAnyDeal na página do jogo
+export function itadBox(g, name) {
+  const has = g?.itad_price != null || g?.itad_low != null;
+  return `<div class="panel" id="itad-box"><h3>${ic("tag")} Preços <small class="muted" style="font-weight:500">via IsThereAnyDeal</small></h3>
+    ${has ? `${g.itad_price != null ? `<p style="margin:0">Melhor preço agora: <b>${money(g.itad_price, g.itad_currency)}</b>${g.itad_cut ? ` <span class="disc">-${g.itad_cut}%</span>` : ""}${g.itad_shop ? ` na ${g.itad_deal_url ? `<a href="${esc(g.itad_deal_url)}" target="_blank" rel="noopener">${esc(g.itad_shop)}</a>` : esc(g.itad_shop)}` : ""}</p>` : ""}
+      ${g.itad_low != null ? `<p class="muted" style="margin:8px 0 0">Menor preço da história: <b style="color:var(--ink)">${money(g.itad_low, g.itad_currency)}</b>${g.itad_low_shop ? ` (${esc(g.itad_low_shop)})` : ""}</p>` : ""}`
+      : `<p class="muted" style="margin:0;font-size:14px">${S.itadErr ? esc(S.itadErr) : "Buscando preços…"}</p>`}
+    <p style="margin:10px 0 0;font-size:14px"><a href="${esc(itadLink(g, name))}" target="_blank" rel="noopener">${ic("ext")} Ver histórico no IsThereAnyDeal</a></p></div>`;
+}
+export async function loadItad(appid, name) {
+  try { const [g] = await S.api.prices([appid]); if (g) S.games.set(appid, { ...S.games.get(appid), ...g }); S.itadErr = g && g.itad_price == null && g.itad_low == null ? "O IsThereAnyDeal não tem preço para este jogo." : null; }
+  catch (e) { S.itadErr = e.message; }
+  for (let i = 0; i < 10; i++) { const box = document.getElementById("itad-box"); if (box) { box.outerHTML = itadBox(S.games.get(appid), name); return; } await new Promise((r) => setTimeout(r, 200)); }
 }
 
 // ------------------------------------------------------------ página do jogo
 export async function pageGame(appid) {
   const [ents, owners, g, sess, ach, wish, myLists] = await Promise.all([
     S.api.entries({ appid }), S.api.libraryForGame(appid), S.api.gameDetails(appid), S.api.sessions({ appid, limit: 20 }),
-    S.api.achievements(appid), S.api.wishlistAll(), S.api.lists({ user_id: S.me.id }),
+    S.api.achievements(appid), S.api.wants(), S.api.lists({ user_id: S.me.id }),
   ]);
   if (g) S.games.set(appid, g);
   const name = gname(appid, g?.name || ents[0]?.game_name);
@@ -157,6 +175,8 @@ export async function pageGame(appid) {
   const myAch = achBy.get(S.me.id);
   const suggest100 = myAch && myAch.total > 0 && myAch.unlocked === myAch.total && mine?.status !== "platinado";
   const wants = wish.filter((w) => w.appid === appid).map((w) => w.user_id);
+  const iWant = wants.includes(S.me.id);
+  S.itadErr = null; loadItad(appid, name);
   const inLists = myLists.filter((l) => l.items.some((i) => i.appid === appid)).length;
   const chips = [
     g?.platform ? `<span class="chip-s">${esc(g.platform)}</span>` : "",
@@ -173,9 +193,10 @@ export async function pageGame(appid) {
         <div class="row"><button class="btn pri" data-act="log" data-appid="${appid}">${mine ? ic("edit") + " Editar registro" : ic("plus") + " Registrar"}</button>
           <button class="btn ghost" data-act="session" data-appid="${appid}">${ic("clock")} Sessão</button>
           <button class="btn ghost" data-act="recommend" data-appid="${appid}">${ic("send")} Recomendar</button>
+          <button class="btn ${iWant ? "pri" : "ghost"}" data-act="want" data-appid="${appid}" data-on="${iWant ? 0 : 1}">${ic("gift")} ${iWant ? "Na sua lista de desejos" : "Quero"}</button>
           <button class="btn ghost" data-act="to-list" data-appid="${appid}">${ic("list")} ${inLists ? `Em ${inLists} lista${inLists > 1 ? "s" : ""}` : "Lista"}</button>
           <a class="btn ghost" href="https://howlongtobeat.com/?q=${encodeURIComponent(name)}" target="_blank" rel="noopener" title="Quanto tempo leva para zerar">${ic("clock")} HowLongToBeat</a>
-          <a class="btn ghost" href="https://isthereanydeal.com/search/?q=${encodeURIComponent(name)}" target="_blank" rel="noopener" title="Menor preço e histórico de promoções">${ic("tag")} IsThereAnyDeal</a>
+          <a class="btn ghost" href="${esc(itadLink(g, name))}" target="_blank" rel="noopener" title="Menor preço e histórico de promoções">${ic("tag")} IsThereAnyDeal</a>
           ${appid > 0 ? `<a class="btn ghost" href="https://store.steampowered.com/app/${appid}" target="_blank" rel="noopener">${ic("ext")} Steam${g?.discount_percent ? ` <span class="disc">-${g.discount_percent}%</span>` : ""}</a>` : ""}</div>
         ${mine ? `<p style="margin:14px 0 0" class="row">Você: ${tag(mine.status)} <span class="stars">${starsText(mine.rating)}</span></p>` : ""}
         ${suggest100 ? `<div class="suggest">${ic("trophy")} Você tem todas as ${myAch.total} conquistas. <button class="btn sm pri" data-act="mark100" data-appid="${appid}">Marcar como 100%</button></div>` : ""}</div>
@@ -197,8 +218,8 @@ export async function pageGame(appid) {
       ${appid > 0 && owners.length ? `<div class="panel"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 style="margin:0">Conquistas</h3>${S.demo ? "" : `<button class="btn sm ghost" data-act="ach" data-appid="${appid}">${ic("sync")} Atualizar</button>`}</div>
         ${ach.filter((x) => x.total > 0).length ? bars(ach.filter((x) => x.total > 0).sort((a, b) => b.unlocked / b.total - a.unlocked / a.total).map((x) => ({ label: `<span class="row nm" style="gap:8px">${avatar(P(x.user_id), "xs")} ${esc(P(x.user_id)?.display_name)}</span>`, pct: (x.unlocked / x.total) * 100, value: `${x.unlocked}/${x.total}`, color: x.unlocked === x.total ? "var(--gold)" : "" })))
           : `<p class="muted" style="margin:0;font-size:14px">${ach.length ? "Este jogo não tem conquistas, ou os perfis estão privados." : "Toque em Atualizar para buscar as conquistas de quem tem o jogo."}</p>`}</div>` : ""}
+      ${itadBox(g, name)}
       ${wants.length ? `<div class="panel"><h3>${ic("gift")} Na lista de desejos</h3><p style="margin:0">${wants.map((u) => `${avatar(P(u), "xs")} ${esc(P(u)?.display_name)}`).join(" &nbsp; ")}</p>
-        ${g?.discount_percent ? `<p class="muted" style="margin:10px 0 0">Em promoção: <span class="disc">-${g.discount_percent}%</span> por ${brl(g.price_final)}</p>` : ""}
         ${owners.length ? `<p class="muted" style="margin:10px 0 0;font-size:14px">Dica: ${esc(P(owners[0].user_id)?.display_name)} já tem, então dá para jogar pela biblioteca da família.</p>` : ""}</div>` : ""}
     </aside>
   </div>`;
