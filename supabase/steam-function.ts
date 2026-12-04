@@ -9,6 +9,7 @@
 //   sync                 importa a biblioteca de quem chamou, gera atividade, wishlist, promoções e detalhes
 //   details {appids}     preenche gêneros, co-op, Metacritic, preço (até 10 jogos)
 //   achievements {appid} conquistas de cada membro da família que tem o jogo
+//   (sync também marca "Zerado" quando acha a conquista de final do jogo — veja checkFinishes)
 //   covers {appids}      endereço certo das capas na Steam (jogos novos usam endereço com código)
 //   prices {appids}      preços do IsThereAnyDeal (preço atual, menor histórico, link) — precisa de ITAD_API_KEY
 //   sync_all             (cron, com header x-cron-secret) sincroniza todo mundo e atualiza preços da lista de desejos
@@ -168,6 +169,55 @@ async function fetchCovers(appids: number[]) {
   return out;
 }
 
+// ------------------------------------------------------------ "zerado" pela conquista de final
+// A Steam não diz quem terminou um jogo. Mas quase todo jogo com história tem uma conquista
+// do tipo "Complete the game" / "Beat the final boss". Lemos as conquistas em inglês e procuramos essas frases.
+const END_RX = [
+  /\b(complete|completed|finish|finished|beat|beaten|clear|cleared)\b[^.]{0,25}\b(the |main |entire |whole )*(game|story|main story|campaign|main campaign|storyline|adventure|journey|main quest|final chapter|last chapter)\b/i,
+  /\b(defeat|defeated|beat|kill|killed)\b[^.]{0,20}\b(the )?final boss\b/i,
+  /\b(roll|see|reach|watch|saw|reached)\b[^.]{0,15}\b(the )?(end credits|credits|ending|true ending|good ending|bad ending|final ending)\b/i,
+  /\b(achieve|achieved|reach|reached|get|got|unlock|unlocked|obtain|obtained|see|saw)\b[^.]{0,40}\bending\b/i,
+  /^(the end|game complete|game completed|story complete|campaign complete|credits|finale|fin)$/i,
+];
+const NOT_END = /\b(chapter|act|episode|mission|level|stage|world|tutorial|prologue|demo|dlc|side ?quest|daily|weekly)\s*\d|\b(first|1st|second|2nd|third|3rd)\s+(chapter|act|mission|level|stage|area)\b|\btutorial\b|\bprologue\b/i;
+function endingAch(list: any[]) {
+  const hits = list.filter((a) => a.achieved === 1 && !NOT_END.test(`${a.name || ""} ${a.description || ""}`) &&
+    END_RX.some((rx) => rx.test(a.name || "") || rx.test(a.description || "")));
+  hits.sort((a, b) => (a.unlocktime || 0) - (b.unlocktime || 0)); // a primeira vez que terminou
+  return hits[0] || null;
+}
+async function checkFinishes(userId: string, steamId: string, limit = 40) {
+  // jogos com pelo menos 1 h que nunca foram checados ou ganharam 30 min desde a última checagem
+  const lib = await all(() => db.from("library").select("appid, playtime_minutes, ach_checked_minutes").eq("user_id", userId).gte("playtime_minutes", 60).order("appid")) as any[];
+  const todo = lib.filter((l) => l.ach_checked_minutes == null || l.playtime_minutes - l.ach_checked_minutes >= 30)
+    .sort((a, b) => b.playtime_minutes - a.playtime_minutes).slice(0, limit);
+  if (!todo.length) return 0;
+  const ents = must(await db.from("entries").select("id, appid, status").eq("user_id", userId).in("appid", todo.map((t) => t.appid))) as any[];
+  const byApp = new Map(ents.map((e) => [Number(e.appid), e]));
+  let found = 0;
+  for (const l of todo) {
+    const appid = Number(l.appid);
+    try {
+      const d = await getJSON(`https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?key=${KEY}&steamid=${steamId}&appid=${appid}&l=english`);
+      const list = (d?.playerstats?.achievements || []) as any[];
+      if (list.length) {
+        must(await db.from("achievements").upsert({ user_id: userId, appid, total: list.length, unlocked: list.filter((a) => a.achieved === 1).length, updated_at: now() }, { onConflict: "user_id,appid" }));
+        const end = endingAch(list);
+        const e = byApp.get(appid);
+        if (end && (!e || [null, "quero", "jogando", "pausado"].includes(e.status))) {
+          const when = end.unlocktime ? new Date(end.unlocktime * 1000).toISOString() : now();
+          if (e) must(await db.from("entries").update({ status: "zerado", auto_finish: end.name || end.apiname, updated_at: when }).eq("id", e.id));
+          else must(await db.from("entries").insert({ user_id: userId, appid, status: "zerado", auto_finish: end.name || end.apiname, created_at: when, updated_at: when }));
+          found++;
+        }
+      }
+    } catch (_) { /* jogo sem conquistas ou perfil com conquistas privadas */ }
+    await db.from("library").update({ ach_checked_minutes: l.playtime_minutes }).eq("user_id", userId).eq("appid", appid);
+    await sleep(120);
+  }
+  return found;
+}
+
 // ------------------------------------------------------------ sincronização
 async function syncUser(p: { id: string; steam_id: string | null }) {
   if (!p.steam_id) throw new Error("Vincule seu perfil Steam primeiro (em Conta).");
@@ -239,8 +289,12 @@ async function syncUser(p: { id: string; steam_id: string | null }) {
   const noCover = must(await db.from("library").select("appid, games!inner(assets_at)").eq("user_id", p.id).is("games.assets_at", null).limit(600)) as any[];
   await fetchCovers(noCover.map((r) => Number(r.appid)));
 
+  // jogos terminados, pela conquista de final (até 40 jogos por sincronização)
+  let finished = 0;
+  try { finished = await checkFinishes(p.id, p.steam_id); } catch (_) { /* segue sem */ }
+
   must(await db.from("profiles").update({ library_synced_at: now() }).eq("id", p.id));
-  return { count: games.length, played: acts.filter((a) => a.kind === "played").length, wishlist: wishCount };
+  return { count: games.length, played: acts.filter((a) => a.kind === "played").length, wishlist: wishCount, finished };
 }
 
 async function achievements(appid: number) {

@@ -22,6 +22,7 @@ export function entryCard(e, { showGame = true } = {}) {
         ${e.rating ? `<span class="stars" aria-label="${nf(e.rating, 1)} estrelas">${starsText(e.rating)}</span>` : ""}
         ${e.favorite ? `<span class="heart" title="Favorito">${ic("heart", "fill")}</span>` : ""}
         <time datetime="${esc(e.updated_at)}">${ago(e.updated_at)}</time></div>
+      ${e.auto_finish ? `<p class="auto-fin">${ic("trophy")} Detectado pela conquista “${esc(e.auto_finish)}”</p>` : ""}
       ${rev}
       <div class="acts">
         <button data-act="like" class="${liked ? "liked" : ""}" aria-pressed="${liked}" aria-label="Curtir">${ic("heart")}<span>${e.likes.length || ""}</span></button>
@@ -58,26 +59,28 @@ export function groupPlayed(acts) {
   return [...m.values()];
 }
 
+// "Jogando" automático: 2 h ou mais nas últimas 2 semanas na Steam (a Steam só informa 2 semanas).
+// Fica de fora quem já marcou o jogo como Jogando (já conta), Zerado, 100% ou Abandonei.
+export const RECENT_MIN = 120;
+export function steamPlaying(lib, ents) {
+  const st = new Map(ents.map((e) => [e.user_id + ":" + e.appid, e.status]));
+  return lib.filter((l) => (l.minutes_2w || 0) >= RECENT_MIN && [undefined, null, "quero", "pausado"].includes(st.get(l.user_id + ":" + l.appid)))
+    .sort((a, b) => b.minutes_2w - a.minutes_2w);
+}
+
 // ------------------------------------------------------------ feed
 let FEED = [];
 export async function pageFeed() {
-  const [ents, marked, sess, acts, recs, wish, challenges, lib] = await Promise.all([
-    S.api.entries({ limit: 60 }), S.api.entries({ status: "jogando" }), S.api.sessions({ limit: 40 }),
+  const [allEnts, sess, acts, recs, wish, challenges, lib] = await Promise.all([
+    S.api.entries({}), S.api.sessions({ limit: 40 }),
     S.api.activity({ kinds: ["played", "import"], limit: 80 }), S.api.recsFor(S.me.id), S.api.wants(), S.api.challenges(),
     S.api.allLibrary().catch(() => []),
   ]);
-  // "Jogando": marcados como jogando + quem jogou 2 h ou mais nas últimas 2 semanas na Steam
-  const RECENT_MIN = 120, seenP = new Set();
-  const playing = [];
-  for (const e of marked) { seenP.add(e.user_id + ":" + e.appid); playing.push({ user_id: e.user_id, appid: e.appid, name: e.game_name, sub: ago(e.updated_at), k: 1e12 + Date.parse(e.updated_at) }); }
-  for (const l of lib) {
-    if ((l.minutes_2w || 0) < RECENT_MIN || seenP.has(l.user_id + ":" + l.appid)) continue;
-    const st = ents.find((e) => e.user_id === l.user_id && e.appid === l.appid)?.status;
-    if (st && st !== "jogando" && st !== "quero" && st !== "pausado") continue; // já terminou ou abandonou
-    seenP.add(l.user_id + ":" + l.appid);
-    playing.push({ user_id: l.user_id, appid: l.appid, sub: `${hours(l.minutes_2w)} em 2 semanas`, k: l.minutes_2w });
-  }
-  playing.sort((a, b) => b.k - a.k);
+  const ents = allEnts.slice(0, 60);
+  const playing = [
+    ...allEnts.filter((e) => e.status === "jogando").map((e) => ({ user_id: e.user_id, appid: e.appid, name: e.game_name, sub: ago(e.updated_at), k: 1e12 + Date.parse(e.updated_at) })),
+    ...steamPlaying(lib, allEnts).map((l) => ({ user_id: l.user_id, appid: l.appid, sub: `${hours(l.minutes_2w)} em 2 semanas`, k: l.minutes_2w })),
+  ].sort((a, b) => b.k - a.k);
   FEED = [
     ...ents.map((e) => ({ t: "entry", at: e.updated_at, e })),
     ...sess.map((s) => ({ t: "session", at: s.created_at, s })),
@@ -241,7 +244,9 @@ export async function pageUser(id, tab) {
   ]);
   for (const g of games) S.games.set(g.appid, g);
   const ents = allEnts.filter((e) => e.user_id === id);
-  const count = (s) => ents.filter((e) => e.status === s).length;
+  const stPlay = steamPlaying(lib.map((l) => ({ ...l, user_id: id })), ents);
+  const stSet = new Set(stPlay.map((l) => l.appid));
+  const count = (s) => ents.filter((e) => e.status === s && !((s === "quero" || s === "pausado") && stSet.has(e.appid))).length + (s === "jogando" ? stPlay.length : 0);
   const rated = ents.filter((e) => e.rating).map((e) => e.rating);
   const totalMin = lib.reduce((a, l) => a + (l.minutes || 0), 0), min2w = lib.reduce((a, l) => a + (l.minutes_2w || 0), 0);
   const playedN = lib.filter((l) => l.minutes > 0).length;
@@ -259,7 +264,8 @@ export async function pageUser(id, tab) {
     const items = [...ents.map((e) => ({ at: e.updated_at, h: entryCard(e) })), ...mySess.map((s) => ({ at: s.created_at, h: sessionCard(s) }))].sort((a, b) => b.at.localeCompare(a.at));
     body = items.length ? items.map((x) => x.h).join("") : empty("Nada registrado ainda.");
   } else if (tab === "backlog") {
-    body = ["jogando", "quero", "pausado"].map((s) => { const l = ents.filter((e) => e.status === s);
+    body = ["jogando", "quero", "pausado"].map((s) => { const l = [...ents.filter((e) => e.status === s && !((s === "quero" || s === "pausado") && stSet.has(e.appid))),
+        ...(s === "jogando" ? stPlay.map((x) => ({ appid: x.appid, game_name: x.name })) : [])];
       return `<h2 style="margin-top:8px">${STATUS[s].label} <small>${l.length}</small></h2>` + (l.length ? `<div class="posters" style="margin-bottom:28px">${l.map((e) => poster(e.appid, e.game_name)).join("")}</div>` : `<p class="muted" style="margin:0 0 28px">Vazio.</p>`); }).join("");
   } else if (tab === "jogados") {
     const l = ents.filter((e) => ["zerado", "platinado", "abandonado"].includes(e.status) || (!e.status && e.rating));

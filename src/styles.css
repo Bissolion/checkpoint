@@ -309,6 +309,8 @@ svg.i.spin{animation:spin 1s linear infinite}
 .new-pill{position:sticky;top:76px;z-index:5;display:flex;justify-content:center;height:0;overflow:visible}
 .new-pill .btn{box-shadow:0 10px 24px -8px rgba(0,0,0,.7);animation:rise .3s}
 .new-pill[hidden]{display:none}
+.auto-fin{margin:6px 0 0;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+.auto-fin svg{width:14px;height:14px;color:var(--gold)}
 .panel h3{display:flex;align-items:center;gap:8px}
 .panel.hot{border-color:color-mix(in srgb,var(--acc) 45%,var(--line));background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 12%,var(--card)),var(--card) 60%)}
 .rec{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--line)}

@@ -60,6 +60,7 @@ create table if not exists public.library (
   primary key (user_id, appid)
 );
 alter table public.library add column if not exists playtime_2weeks int not null default 0;
+alter table public.library add column if not exists ach_checked_minutes int;  -- horas na última checagem de conquistas
 
 create table if not exists public.entries (
   id         uuid primary key default gen_random_uuid(),
@@ -74,6 +75,8 @@ create table if not exists public.entries (
   updated_at timestamptz not null default now(),
   unique (user_id, appid)
 );
+-- preenchido quando o "zerado" foi detectado pela conquista de final do jogo (nome da conquista)
+alter table public.entries add column if not exists auto_finish text;
 
 create table if not exists public.likes (
   user_id    uuid not null references public.profiles(id) on delete cascade,
@@ -237,8 +240,9 @@ returns trigger language plpgsql security definer set search_path = '' as $$
 declare prev text := case when tg_op = 'UPDATE' then old.status end;
 begin
   if new.status is not null and new.status is distinct from prev then
-    insert into public.activity (user_id, appid, kind, from_status, to_status)
-    values (new.user_id, new.appid, 'status', prev, new.status);
+    insert into public.activity (user_id, appid, kind, from_status, to_status, created_at)
+    values (new.user_id, new.appid, 'status', prev, new.status,
+            case when new.auto_finish is not null then new.updated_at else now() end);  -- automático: data da conquista
   end if;
   return new;
 end; $$;
@@ -321,6 +325,8 @@ declare url text; site text; uname text; gname text; verb text; msg text;
 begin
   select value into url from private.settings where key = 'discord_webhook';
   if url is null or url = '' then return new; end if;
+  -- "zerado" detectado pela conquista: não posta (evita enxurrada na primeira sincronização)
+  if new.auto_finish is not null and (tg_op = 'INSERT' or old.auto_finish is null) then return new; end if;
   if new.status in ('zerado','platinado','abandonado') and (tg_op = 'INSERT' or old.status is distinct from new.status) then
     verb := case new.status when 'zerado' then 'zerou' when 'platinado' then 'fez 100% em' else 'abandonou' end;
   elsif new.review is not null and (tg_op = 'INSERT' or old.review is null) then

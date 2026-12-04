@@ -56,7 +56,7 @@ export function supaApi(sb) {
     async myEntry(appid) { return (await this.entries({ user_id: me.id, appid }))[0] || null; },
     async saveEntry({ appid, name, ...f }) {
       await upsertGames([{ appid, name }]);
-      ok(await sb.from("entries").upsert({ user_id: me.id, appid, ...f, updated_at: new Date().toISOString() }, { onConflict: "user_id,appid" }));
+      ok(await sb.from("entries").upsert({ user_id: me.id, appid, ...f, auto_finish: null, updated_at: new Date().toISOString() }, { onConflict: "user_id,appid" }));
     },
     async deleteEntry(id) { ok(await sb.from("entries").delete().eq("id", id)); },
     async like(entry_id, on) {

@@ -127,7 +127,7 @@ const ACTS = {
   logout: async () => { await S.api.signOut(); if (S.demo) { toast("Demonstração reiniciada"); location.hash = ""; await boot(); } },
   sync: async (t) => {
     t.disabled = true; t.innerHTML = `${ic("sync", "spin")} Sincronizando…`;
-    try { const r = await S.api.steamSync(); await loadProfiles(); toast(`${plural(r.count, "jogo", "jogos")} · ${r.played ? plural(r.played, "jogo com horas novas", "jogos com horas novas") : "nenhuma hora nova"}${r.wishlist ? ` · ${r.wishlist} na wishlist` : ""}`, 5000); route(); }
+    try { const r = await S.api.steamSync(); await loadProfiles(); toast(`${plural(r.count, "jogo", "jogos")} · ${r.played ? plural(r.played, "jogo com horas novas", "jogos com horas novas") : "nenhuma hora nova"}${r.finished ? ` · ${plural(r.finished, "jogo zerado detectado", "jogos zerados detectados")}` : ""}${r.wishlist ? ` · ${r.wishlist} na wishlist` : ""}`, 6000); route(); }
     catch (err) { t.disabled = false; t.innerHTML = `${ic("sync")} Tentar de novo`; toast(err.message, 7000); }
   },
   "steam-link": async (t) => {
