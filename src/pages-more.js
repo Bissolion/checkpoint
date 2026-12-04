@@ -44,6 +44,7 @@ export async function pageFamily() {
     </div>
   </section>
   ${together.length ? `<h2>Para jogar juntos <small>multijogador, mais de um tem, ninguém terminou</small></h2><div class="shelf sm">${together.map((g) => poster(g.appid, g.name, { cap: `<span class="avs">${[...g.owners.keys()].slice(0, 4).map((u) => avatar(P(u), "xs")).join("")}</span>`, right: hours(g.minutes) })).join("")}</div>` : ""}
+  ${wishShelf(wish, map)}
   ${sales.length ? `<h2 style="margin-top:30px">Promoções na wishlist da família</h2><div class="panel"><div class="plist sales">${sales.map(saleItem).join("")}</div></div>` : ""}
   <h2 style="margin-top:34px">Todos os jogos</h2>
   <div class="row filters">
@@ -53,6 +54,20 @@ export async function pageFamily() {
     <select id="fam-genre" data-chg="fam" aria-label="Gênero"><option value="">Todos os gêneros</option>${genres.map((g) => `<option>${esc(g)}</option>`).join("")}</select>
   </div>
   <div id="fam-list"></div>`;
+}
+// Wishlist coletiva: tudo que alguém da família quer, ordenado por quantas pessoas querem
+function wishShelf(wish, owned) {
+  const by = new Map();
+  for (const w of wish) { if (!by.has(w.appid)) by.set(w.appid, []); if (!by.get(w.appid).includes(w.user_id)) by.get(w.appid).push(w.user_id); }
+  if (!by.size) return "";
+  const rows = [...by.entries()].map(([appid, who]) => ({ appid, who, g: S.games.get(appid), have: owned.get(appid)?.owners.size || 0 }))
+    .sort((a, b) => b.who.length - a.who.length || (b.g?.discount_percent || 0) - (a.g?.discount_percent || 0) || gname(a.appid).localeCompare(gname(b.appid)));
+  const price = (g) => !g ? "" : g.is_free ? "Grátis" : g.discount_percent ? `<span class="disc">-${g.discount_percent}%</span> ${brl(g.price_final)}` : g.price_final != null ? brl(g.price_final) : "";
+  return `<h2 style="margin-top:30px">Wishlist da família <small>${plural(rows.length, "jogo", "jogos")} · quanto mais gente quer, mais na frente</small></h2>
+  <div class="shelf sm">${rows.map((x) => poster(x.appid, x.g?.name, {
+    cap: `<span class="avs" title="${esc(x.who.map((u) => P(u)?.display_name).join(", "))} ${x.who.length > 1 ? "querem" : "quer"}${x.have ? ` · ${x.have} já tem` : ""}">${x.who.slice(0, 4).map((u) => avatar(P(u), "xs")).join("")}</span>`,
+    right: price(x.g),
+  })).join("")}</div>`;
 }
 export function renderFamilyList() {
   if (!FAMILY || !$("#fam-list")) return;

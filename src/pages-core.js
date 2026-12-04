@@ -61,10 +61,23 @@ export function groupPlayed(acts) {
 // ------------------------------------------------------------ feed
 let FEED = [];
 export async function pageFeed() {
-  const [ents, playing, sess, acts, recs, wish, challenges] = await Promise.all([
+  const [ents, marked, sess, acts, recs, wish, challenges, lib] = await Promise.all([
     S.api.entries({ limit: 60 }), S.api.entries({ status: "jogando" }), S.api.sessions({ limit: 40 }),
     S.api.activity({ kinds: ["played", "import"], limit: 80 }), S.api.recsFor(S.me.id), S.api.wishlistAll(), S.api.challenges(),
+    S.api.allLibrary().catch(() => []),
   ]);
+  // "Jogando": marcados como jogando + quem jogou 2 h ou mais nas últimas 2 semanas na Steam
+  const RECENT_MIN = 120, seenP = new Set();
+  const playing = [];
+  for (const e of marked) { seenP.add(e.user_id + ":" + e.appid); playing.push({ user_id: e.user_id, appid: e.appid, name: e.game_name, sub: ago(e.updated_at), k: 1e12 + Date.parse(e.updated_at) }); }
+  for (const l of lib) {
+    if ((l.minutes_2w || 0) < RECENT_MIN || seenP.has(l.user_id + ":" + l.appid)) continue;
+    const st = ents.find((e) => e.user_id === l.user_id && e.appid === l.appid)?.status;
+    if (st && st !== "jogando" && st !== "quero" && st !== "pausado") continue; // já terminou ou abandonou
+    seenP.add(l.user_id + ":" + l.appid);
+    playing.push({ user_id: l.user_id, appid: l.appid, sub: `${hours(l.minutes_2w)} em 2 semanas`, k: l.minutes_2w });
+  }
+  playing.sort((a, b) => b.k - a.k);
   FEED = [
     ...ents.map((e) => ({ t: "entry", at: e.updated_at, e })),
     ...sess.map((s) => ({ t: "session", at: s.created_at, s })),
@@ -75,12 +88,12 @@ export async function pageFeed() {
   const active = challenges.find((c) => new Date(c.ends_at + "T23:59:59") >= new Date());
   return `
   <section class="shelf-wrap">
-    <div class="shelf-head"><div><h1>Jogando agora</h1><p>${playing.length ? `${plural(playing.length, "jogo", "jogos")} na tela da família` : "Ninguém marcou um jogo como jogando ainda"}</p></div>
+    <div class="shelf-head"><div><h1>Jogando agora</h1><p>${playing.length ? `${plural(playing.length, "jogo", "jogos")} na tela da família` : "Ninguém está jogando nada agora"}</p></div>
       <div class="row"><div class="shelf-nav"><button data-act="shelf" data-d="-1" aria-label="Anterior">${ic("left")}</button><button data-act="shelf" data-d="1" aria-label="Próximo">${ic("right")}</button></div>
       <a class="btn" href="#sortear">${ic("dice")} O que a gente joga hoje?</a></div></div>
-    ${playing.length ? `<div class="shelf" id="shelf" tabindex="0">${playing.map((e) => `<a href="${L.game(e.appid)}">${cover(e.appid, gname(e.appid, e.game_name), "lg")}
-      <div class="who">${avatar(P(e.user_id), "md")}<div><b>${esc(P(e.user_id)?.display_name)}</b><small>${ago(e.updated_at)}</small></div></div></a>`).join("")}</div>`
-      : empty("Marque o que você está jogando para aparecer aqui.")}
+    ${playing.length ? `<div class="shelf" id="shelf" tabindex="0">${playing.map((e) => `<a href="${L.game(e.appid)}">${cover(e.appid, gname(e.appid, e.name), "lg")}
+      <div class="who">${avatar(P(e.user_id), "md")}<div><b>${esc(P(e.user_id)?.display_name)}</b><small>${e.sub}</small></div></div></a>`).join("")}</div>`
+      : empty("Marque um jogo como Jogando, ou jogue 2 h na Steam, para aparecer aqui.")}
   </section>
   <div class="cols">
     <section>
@@ -161,6 +174,8 @@ export async function pageGame(appid) {
           <button class="btn ghost" data-act="session" data-appid="${appid}">${ic("clock")} Sessão</button>
           <button class="btn ghost" data-act="recommend" data-appid="${appid}">${ic("send")} Recomendar</button>
           <button class="btn ghost" data-act="to-list" data-appid="${appid}">${ic("list")} ${inLists ? `Em ${inLists} lista${inLists > 1 ? "s" : ""}` : "Lista"}</button>
+          <a class="btn ghost" href="https://howlongtobeat.com/?q=${encodeURIComponent(name)}" target="_blank" rel="noopener" title="Quanto tempo leva para zerar">${ic("clock")} HowLongToBeat</a>
+          <a class="btn ghost" href="https://isthereanydeal.com/search/?q=${encodeURIComponent(name)}" target="_blank" rel="noopener" title="Menor preço e histórico de promoções">${ic("tag")} IsThereAnyDeal</a>
           ${appid > 0 ? `<a class="btn ghost" href="https://store.steampowered.com/app/${appid}" target="_blank" rel="noopener">${ic("ext")} Steam${g?.discount_percent ? ` <span class="disc">-${g.discount_percent}%</span>` : ""}</a>` : ""}</div>
         ${mine ? `<p style="margin:14px 0 0" class="row">Você: ${tag(mine.status)} <span class="stars">${starsText(mine.rating)}</span></p>` : ""}
         ${suggest100 ? `<div class="suggest">${ic("trophy")} Você tem todas as ${myAch.total} conquistas. <button class="btn sm pri" data-act="mark100" data-appid="${appid}">Marcar como 100%</button></div>` : ""}</div>
